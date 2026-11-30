@@ -62,7 +62,8 @@ export function SignIn() {
           defaultExpandLegacy={legacy === '1'}
         />
 
-        {!hasLegalConsent && (
+        {/* CUSTOM(brand): show passive TermsFooter when OIDC owns primary consent */}
+        {hasLegalConsent && Boolean(status?.oidc_enabled) && (
           <TermsFooter
             variant='sign-in'
             status={status}

@@ -11,6 +11,21 @@ import { getServerErrorMessageKey } from '@/lib/server-error-message'
 export const OIDC_BANNER_DISMISS_KEY = 'bozzii_hide_oidc_migration_banner'
 export const OIDC_AUTO_RETRY_KEY = 'bozzii_oidc_callback_retried'
 export const OIDC_PENDING_REDIRECT_KEY = 'bozzii_oidc_pending_redirect'
+export const BRAND_FALLBACK_LOGO = '/brand/logo.svg'
+
+export function isPasskeyCancelledError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === 'NotAllowedError') {
+    return true
+  }
+  if (error instanceof Error) {
+    const msg = error.message.toLowerCase()
+    return (
+      msg.includes('passkey verification was cancelled') ||
+      msg.includes('passkey login was cancelled')
+    )
+  }
+  return false
+}
 
 export function getOidcBannerDismissKey(userId?: number): string {
   return userId ? `${OIDC_BANNER_DISMISS_KEY}:${userId}` : OIDC_BANNER_DISMISS_KEY

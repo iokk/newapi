@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useCallback } from 'react'
 
+import { BRAND_FALLBACK_LOGO } from '@/branding/unified-auth-helpers'
 import { DEFAULT_LOGO } from '@/lib/constants'
 import { applyFaviconToDom } from '@/lib/dom-utils'
 import { ensureStatus } from '@/lib/status-query'
@@ -60,8 +61,14 @@ function preloadImage(
 export function useSystemConfig(options: UseSystemConfigOptions = {}) {
   const { autoLoad = false } = options
   const queryClient = useQueryClient()
-  const { config, loading, loadedLogoUrl, setLoadedLogoUrl, setLoading } =
-    useSystemConfigStore()
+  const {
+    config,
+    loading,
+    loadedLogoUrl,
+    setConfig,
+    setLoadedLogoUrl,
+    setLoading,
+  } = useSystemConfigStore()
 
   // Load config from backend via the shared `/api/status` cache.
   // `ensureStatus` writes the mapped config into this store itself, so there is
@@ -97,16 +104,20 @@ export function useSystemConfig(options: UseSystemConfigOptions = {}) {
         applyFaviconToDom(logo)
       },
       () => {
-        if (logo !== DEFAULT_LOGO) {
+        if (logo !== DEFAULT_LOGO && logo !== BRAND_FALLBACK_LOGO) {
           // eslint-disable-next-line no-console
           console.error('Failed to load logo:', logo)
+          // CUSTOM(brand): fall back to local SVG logo when remote logo URL fails
+          setConfig({ logo: BRAND_FALLBACK_LOGO })
+          applyFaviconToDom(BRAND_FALLBACK_LOGO)
+          return
         }
         // Mark as loaded even on error to prevent infinite retry
         setLoadedLogoUrl(logo)
       }
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.logo, loadedLogoUrl, setLoadedLogoUrl])
+  }, [config.logo, loadedLogoUrl, setConfig, setLoadedLogoUrl])
 
   return {
     ...config,

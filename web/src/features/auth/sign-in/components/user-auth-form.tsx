@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import type { z } from 'zod'
 
 import { UnifiedAuthPrimaryCard } from '@/branding/unified-auth'
+import { isPasskeyCancelledError } from '@/branding/unified-auth-helpers'
 import { Dialog } from '@/components/dialog'
 import { PasswordInput } from '@/components/password-input'
 import { Turnstile } from '@/components/turnstile'
@@ -106,6 +107,14 @@ export function UserAuthForm({
     (status?.password_login_enabled ??
       status?.data?.password_login_enabled ??
       true) !== false
+  // CUSTOM(brand): check register flags to offer one-click unified signup directly on /sign-in
+  const registerEnabled =
+    (status?.register_enabled ?? status?.data?.register_enabled ?? true) !==
+    false
+  const passwordRegisterEnabled =
+    (status?.password_register_enabled ??
+      status?.data?.password_register_enabled ??
+      true) !== false
   const passwordLoginEncryptionEnabled =
     (status?.password_login_encryption_enabled ??
       status?.data?.password_login_encryption_enabled ??
@@ -121,7 +130,9 @@ export function UserAuthForm({
 
   const hasUserAgreement = Boolean(status?.user_agreement_enabled)
   const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-  const requiresLegalConsent = hasUserAgreement || hasPrivacyPolicy
+  // CUSTOM(brand): avoid double consent gate when OIDC owns registration consent (passive TermsFooter is shown instead)
+  const requiresLegalConsent =
+    !oidcEnabled && (hasUserAgreement || hasPrivacyPolicy)
   const passkeyButtonDisabled =
     isPasskeyLoading ||
     !passkeySupported ||
@@ -297,7 +308,8 @@ export function UserAuthForm({
       }
     } catch (error: unknown) {
       if (controller.signal.aborted) return
-      if (error instanceof DOMException && error.name === 'NotAllowedError') {
+      // CUSTOM(brand): assertion.ts wraps NotAllowedError into AuthOperationError
+      if (isPasskeyCancelledError(error)) {
         toast.info(t('Passkey login was cancelled or timed out'))
       } else if (error instanceof Error) {
         handleServerError(AuthOperationError.from(error))
@@ -380,6 +392,19 @@ export function UserAuthForm({
     }
     void handleOIDCLogin(prompt ? { mode: 'login', prompt } : { mode: 'login' })
   }
+  const handleUnifiedSignupClick = () => {
+    if (requiresLegalConsent && !agreedToLegal) {
+      toast.error(legalConsentErrorMessage)
+      return
+    }
+    void handleOIDCLogin({ mode: 'signup' })
+  }
+  let legacyToggleLabel = t('Legacy account password / Passkey sign in')
+  if (passwordLoginEnabled && !passkeyLoginEnabled) {
+    legacyToggleLabel = t('Legacy account password sign in')
+  } else if (!passwordLoginEnabled && passkeyLoginEnabled) {
+    legacyToggleLabel = t('Legacy Passkey sign in')
+  }
 
   return (
     <Form {...form}>
@@ -388,20 +413,29 @@ export function UserAuthForm({
         className={cn('grid gap-4', className)}
         {...props}
       >
-        <LegalConsent
-          status={status}
-          checked={agreedToLegal}
-          onCheckedChange={setAgreedToLegal}
-        />
+        {requiresLegalConsent && (
+          <LegalConsent
+            status={status}
+            checked={agreedToLegal}
+            onCheckedChange={setAgreedToLegal}
+          />
+        )}
 
         {oidcEnabled && (
           <UnifiedAuthPrimaryCard
             mode='login'
             displayName={oidcDisplayName}
             isLoading={isOAuthLoading}
-            disabled={isLoading}
+            disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
             onPrimaryClick={() => handleUnifiedLoginClick()}
             onSwitchAccountClick={() => handleUnifiedLoginClick('login')}
+            onSignupClick={
+              !status?.self_use_mode_enabled &&
+              registerEnabled &&
+              !passwordRegisterEnabled
+                ? handleUnifiedSignupClick
+                : undefined
+            }
           />
         )}
 
@@ -413,7 +447,7 @@ export function UserAuthForm({
               aria-expanded={legacyExpanded}
               className='text-muted-foreground hover:text-foreground border-border/70 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors'
             >
-              <span>{t('Legacy account password / Passkey sign in')}</span>
+              <span>{legacyToggleLabel}</span>
               {legacyExpanded ? (
                 <ChevronUp className='size-4' />
               ) : (

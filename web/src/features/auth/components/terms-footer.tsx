@@ -71,6 +71,9 @@ export function TermsFooter({
       {firstLink && (
         <a
           href={firstLink.href}
+          // CUSTOM(brand): open legal docs in new tab to preserve auth flow
+          target='_blank'
+          rel='noopener noreferrer'
           className='hover:text-primary underline underline-offset-4'
         >
           {t(firstLink.label)}
@@ -82,6 +85,8 @@ export function TermsFooter({
           {t('and')}{' '}
           <a
             href={secondLink.href}
+            target='_blank'
+            rel='noopener noreferrer'
             className='hover:text-primary underline underline-offset-4'
           >
             {t(secondLink.label)}

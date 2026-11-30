@@ -56,7 +56,8 @@ export function SignUp() {
 
         <SignUpForm redirectTo={redirect} />
 
-        {!hasLegalConsent && (
+        {/* CUSTOM(brand): show passive TermsFooter when OIDC owns primary consent */}
+        {hasLegalConsent && Boolean(status?.oidc_enabled) && (
           <TermsFooter
             variant='sign-up'
             status={status}

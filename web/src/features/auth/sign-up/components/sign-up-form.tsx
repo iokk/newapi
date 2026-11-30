@@ -128,7 +128,9 @@ export function SignUpForm({ className, redirectTo, ...props }: AuthFormProps) {
   const emailVerificationRequired = !!status?.email_verification
   const hasUserAgreement = Boolean(status?.user_agreement_enabled)
   const hasPrivacyPolicy = Boolean(status?.privacy_policy_enabled)
-  const requiresLegalConsent = hasUserAgreement || hasPrivacyPolicy
+  // CUSTOM(brand): avoid double consent gate when OIDC owns registration consent (passive TermsFooter is shown instead)
+  const requiresLegalConsent =
+    !oidcEnabled && (hasUserAgreement || hasPrivacyPolicy)
   const oauthRegisterEnabled =
     status?.oauth_register_enabled ??
     status?.data?.oauth_register_enabled ??
@@ -371,17 +373,19 @@ export function SignUpForm({ className, redirectTo, ...props }: AuthFormProps) {
   if (oidcEnabled && oauthRegisterEnabled && !passwordRegisterEnabled) {
     return (
       <div className={cn('grid gap-4', className)}>
-        <LegalConsent
-          status={status}
-          checked={agreedToLegal}
-          onCheckedChange={setAgreedToLegal}
-        />
+        {requiresLegalConsent && (
+          <LegalConsent
+            status={status}
+            checked={agreedToLegal}
+            onCheckedChange={setAgreedToLegal}
+          />
+        )}
 
         <UnifiedAuthPrimaryCard
           mode='signup'
           displayName={oidcDisplayName}
           isLoading={isOAuthLoading}
-          disabled={isLoading}
+          disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
           onPrimaryClick={handleUnifiedSignupClick}
         />
 
@@ -405,18 +409,20 @@ export function SignUpForm({ className, redirectTo, ...props }: AuthFormProps) {
         className={cn('grid gap-4', className)}
         {...props}
       >
-        <LegalConsent
-          status={status}
-          checked={agreedToLegal}
-          onCheckedChange={setAgreedToLegal}
-        />
+        {requiresLegalConsent && (
+          <LegalConsent
+            status={status}
+            checked={agreedToLegal}
+            onCheckedChange={setAgreedToLegal}
+          />
+        )}
 
         {oidcEnabled && oauthRegisterEnabled && (
           <UnifiedAuthPrimaryCard
             mode='signup'
             displayName={oidcDisplayName}
             isLoading={isOAuthLoading}
-            disabled={isLoading}
+            disabled={isLoading || (requiresLegalConsent && !agreedToLegal)}
             onPrimaryClick={handleUnifiedSignupClick}
           />
         )}
