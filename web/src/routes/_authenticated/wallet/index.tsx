@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Navigate } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { Wallet } from '@/features/wallet'
+import { useAuthStore } from '@/stores/auth-store' // CUSTOM(brand): guard /wallet for hide_wallet accounts
 
 const walletSearchSchema = z.object({
   show_history: z.boolean().optional(),
@@ -32,5 +33,9 @@ export const Route = createFileRoute('/_authenticated/wallet/')({
 
 function RouteComponent() {
   const { show_history } = Route.useSearch()
+  const hideWallet = useAuthStore((s) => s.auth.user?.permissions?.hide_wallet === true) // CUSTOM(brand): redirect away when wallet is hidden
+  if (hideWallet) {
+    return <Navigate to='/' replace />
+  }
   return <Wallet initialShowHistory={show_history} />
 }

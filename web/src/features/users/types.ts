@@ -62,6 +62,7 @@ export const userSchema = z.object({
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),
+  hide_wallet: z.boolean().optional(), // CUSTOM(brand): admin-managed wallet visibility flag
 })
 export type User = z.infer<typeof userSchema>
 
@@ -126,6 +127,7 @@ export interface UserFormData {
   group?: string // Only used when updating user
   remark?: string // Only used when updating user
   admin_permissions?: AdminPermissionMatrix
+  hide_wallet?: boolean // CUSTOM(brand): admin-managed wallet visibility flag
 }
 
 export type ManageUserAction =
