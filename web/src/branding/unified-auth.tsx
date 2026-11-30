@@ -53,6 +53,7 @@ interface UnifiedAuthPrimaryCardProps {
   disabled?: boolean
   onPrimaryClick: () => void
   onSwitchAccountClick?: () => void
+  onSignupClick?: () => void
 }
 
 export function UnifiedAuthPrimaryCard({
@@ -62,6 +63,7 @@ export function UnifiedAuthPrimaryCard({
   disabled = false,
   onPrimaryClick,
   onSwitchAccountClick,
+  onSignupClick,
 }: UnifiedAuthPrimaryCardProps) {
   const { t } = useTranslation()
   const isSignup = mode === 'signup'
@@ -106,17 +108,30 @@ export function UnifiedAuthPrimaryCard({
             )}
       </p>
 
-      {!isSignup && onSwitchAccountClick && (
-        <div className='flex justify-center pt-0.5'>
-          <button
-            type='button'
-            disabled={disabled || isLoading}
-            onClick={onSwitchAccountClick}
-            className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline-offset-4 transition-colors hover:underline disabled:opacity-50'
-          >
-            <RefreshCw className='size-3' />
-            {t('Switch unified account')}
-          </button>
+      {!isSignup && (onSwitchAccountClick || onSignupClick) && (
+        <div className='flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-0.5'>
+          {onSignupClick && (
+            <button
+              type='button'
+              disabled={disabled || isLoading}
+              onClick={onSignupClick}
+              className='text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-medium underline-offset-4 transition-colors hover:underline disabled:opacity-50'
+            >
+              <UserPlus className='size-3' />
+              {t('Create unified account')}
+            </button>
+          )}
+          {onSwitchAccountClick && (
+            <button
+              type='button'
+              disabled={disabled || isLoading}
+              onClick={onSwitchAccountClick}
+              className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline-offset-4 transition-colors hover:underline disabled:opacity-50'
+            >
+              <RefreshCw className='size-3' />
+              {t('Switch unified account')}
+            </button>
+          )}
         </div>
       )}
     </div>

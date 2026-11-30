@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="bz-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <linearGradient id="bz-accent" x1="16" y1="14" x2="50" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34c79b"/>
+      <stop offset="100%" stop-color="#0a7a64"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .bz-ring {
+      stroke-dasharray: 204;
+      stroke-dashoffset: 0;
+      opacity: 0.45;
+      animation: bz-sweep 5s ease-in-out infinite;
+    }
+    .bz-dot {
+      transform-origin: 48px 16px;
+      animation: bz-pulse 3.2s ease-in-out infinite;
+    }
+    @keyframes bz-sweep {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.85; }
+    }
+    @keyframes bz-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bz-ring, .bz-dot { animation: none; }
+    }
+  </style>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bz-bg)"/>
+  <rect class="bz-ring" x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="url(#bz-accent)" stroke-width="1.5"/>
+  <path d="M21 18.5h12.2c5.4 0 9.1 2.9 9.1 7.4 0 3-1.6 5.2-4.3 6.2 3.3.9 5.3 3.4 5.3 6.8 0 4.9-3.9 7.9-9.7 7.9H21V18.5Zm11.2 11.4c2.8 0 4.5-1.3 4.5-3.5s-1.7-3.4-4.5-3.4h-5.6v6.9h5.6Zm.7 12.2c3.1 0 4.9-1.4 4.9-3.8 0-2.4-1.8-3.8-4.9-3.8h-6.3v7.6h6.3Z" fill="#f8fafc"/>
+  <circle class="bz-dot" cx="48" cy="16" r="4" fill="#34c79b"/>
+</svg>

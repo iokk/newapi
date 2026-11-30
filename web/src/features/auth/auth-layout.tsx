@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { BRAND_FALLBACK_LOGO } from '@/branding/unified-auth-helpers'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
@@ -38,12 +39,18 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       >
         <div className='relative h-8 w-8'>
           {loading ? (
-            <Skeleton className='absolute inset-0 rounded-full' />
+            <Skeleton className='absolute inset-0 rounded-lg' />
           ) : (
             <img
               src={logo}
               alt={t('Logo')}
-              className='h-8 w-8 rounded-full object-cover'
+              // CUSTOM(brand): match header/footer logo framing and fall back to self-hosted SVG
+              className='h-8 w-8 rounded-lg object-contain'
+              onError={(e) => {
+                if (e.currentTarget.getAttribute('src') !== BRAND_FALLBACK_LOGO) {
+                  e.currentTarget.setAttribute('src', BRAND_FALLBACK_LOGO)
+                }
+              }}
             />
           )}
         </div>

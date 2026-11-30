@@ -1,16 +1,22 @@
-import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { Turnstile } from '@/components/turnstile'
+import { useOAuthLogin } from '@/features/auth/hooks/use-oauth-login'
 import {
   clearAffiliateCode,
   getAffiliateCode,
   sanitizeAffiliateCode,
   saveAffiliateCode,
 } from '@/features/auth/lib/storage'
+import { api } from '@/lib/api'
 import { buildOAuthAuthorizationUrl, buildOIDCOAuthUrl } from '@/lib/oauth'
+import { AuthOperationError } from '@/lib/secure-verification'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { UnifiedAuthPrimaryCard } from '../unified-auth'
 import {
+  BRAND_FALLBACK_LOGO,
   buildUnifiedAccountUrl,
   buildUnifiedForgotUrl,
   buildUnifiedLogoutUrl,
@@ -18,6 +24,7 @@ import {
   deriveCasdoorSignupEndpoint,
   getOidcBannerDismissKey,
   isOAuthEmailConflictError,
+  isPasskeyCancelledError,
   OIDC_AUTO_RETRY_KEY,
   OIDC_PENDING_REDIRECT_KEY,
 } from '../unified-auth-helpers'
@@ -166,24 +173,137 @@ describe('UnifiedAuthPrimaryCard', () => {
     expect(onPrimary).toHaveBeenCalledTimes(1)
   })
 
-  it('renders login CTA and switch-account trigger', () => {
+  it('renders login CTA, direct signup trigger, and switch-account trigger', () => {
     const onPrimary = vi.fn()
     const onSwitch = vi.fn()
+    const onSignup = vi.fn()
     render(
       <UnifiedAuthPrimaryCard
         mode='login'
         displayName='铂子统一账号'
         onPrimaryClick={onPrimary}
         onSwitchAccountClick={onSwitch}
+        onSignupClick={onSignup}
       />
     )
     fireEvent.click(
       screen.getByRole('button', { name: /Sign in with 铂子统一账号/ })
     )
     fireEvent.click(
+      screen.getByRole('button', { name: /Create unified account/ })
+    )
+    fireEvent.click(
       screen.getByRole('button', { name: /Switch unified account/ })
     )
     expect(onPrimary).toHaveBeenCalledTimes(1)
+    expect(onSignup).toHaveBeenCalledTimes(1)
     expect(onSwitch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('auth resilience helpers', () => {
+  beforeEach(() => {
+    document.querySelector('#cf-turnstile')?.remove()
+    delete window.turnstile
+  })
+
+  it('detects both native DOMException and wrapped AuthOperationError Passkey cancellations', () => {
+    expect(BRAND_FALLBACK_LOGO).toBe('/brand/logo.svg')
+    expect(
+      isPasskeyCancelledError(new DOMException('cancelled', 'NotAllowedError'))
+    ).toBe(true)
+    expect(
+      isPasskeyCancelledError(
+        new AuthOperationError('Passkey verification was cancelled or timed out')
+      )
+    ).toBe(true)
+    expect(
+      isPasskeyCancelledError(new AuthOperationError('Network error'))
+    ).toBe(false)
+  })
+
+  it('recovers Turnstile when script fails to load and allows retry', async () => {
+    const onExpire = vi.fn()
+    render(
+      <Turnstile
+        siteKey='test-site-key'
+        onVerify={vi.fn()}
+        onExpire={onExpire}
+      />
+    )
+
+    const firstScript = document.querySelector('#cf-turnstile')
+    expect(firstScript).not.toBeNull()
+    if (!firstScript) throw new Error('expected Turnstile script')
+    fireEvent.error(firstScript)
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Verification widget failed to load. Please retry.')
+      ).toBeTruthy()
+    })
+    expect(document.querySelector('#cf-turnstile')).toBeNull()
+    expect(onExpire).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => {
+      expect(document.querySelector('#cf-turnstile')).not.toBeNull()
+    })
+  })
+})
+
+describe('useOAuthLogin OIDC resilience', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.cookie = 'new_api_has_session=; Max-Age=0; path=/'
+    useAuthStore.getState().auth.reset()
+  })
+
+  const oidcStatus = {
+    oidc_enabled: true,
+    oidc_client_id: '15cddc259a67891b0d1c871b904e1bc1',
+    oidc_authorization_endpoint:
+      'https://auth.bozzii.com/login/oauth/authorize',
+  }
+
+  it('skips redundant /api/user/auth/logout for anonymous OIDC clicks', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      data: { success: true, data: { flow_token: 'oidc-state-1' } },
+    })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { result } = renderHook(() => useOAuthLogin(oidcStatus, '/dashboard'))
+
+    await act(() => result.current.handleOIDCLogin({ mode: 'login' }))
+
+    expect(post.mock.calls.map(([url]) => url)).toEqual(['/api/oauth/state'])
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining('https://auth.bozzii.com/login/oauth/authorize?'),
+      '_self'
+    )
+  })
+
+  it('does not block OIDC signup if best-effort logout fails on stale session hint', async () => {
+    document.cookie = 'new_api_has_session=1; path=/'
+    const post = vi.spyOn(api, 'post').mockImplementation(async (url) => {
+      if (url === '/api/user/auth/logout') {
+        throw new Error('HTTP 502 Bad Gateway')
+      }
+      return { data: { success: true, data: { flow_token: 'oidc-state-2' } } }
+    })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { result } = renderHook(() => useOAuthLogin(oidcStatus))
+
+    await act(() => result.current.handleOIDCLogin({ mode: 'signup' }))
+
+    expect(post.mock.calls.map(([url]) => url)).toEqual([
+      '/api/user/auth/logout',
+      '/api/oauth/state',
+    ])
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'https://auth.bozzii.com/signup/oauth/authorize?'
+      ),
+      '_self'
+    )
   })
 })
