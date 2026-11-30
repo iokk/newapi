@@ -25,6 +25,7 @@ export type UserPermissions = {
   sidebar_settings?: boolean
   sidebar_modules?: Record<string, unknown>
   admin_permissions?: AdminCapabilities
+  hide_wallet?: boolean // CUSTOM(brand): hide wallet UI and disable self-service top-up
 }
 
 export interface AuthUser {

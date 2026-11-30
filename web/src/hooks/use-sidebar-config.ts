@@ -280,13 +280,21 @@ export function useSidebarConfig(navGroups: NavGroup[]): NavGroup[] {
   const { status } = useStatus()
   const { auth } = useAuthStore()
 
-  const adminConfig = useMemo(
-    () =>
-      parseSidebarConfig(
-        status?.SidebarModulesAdmin as string | null | undefined
-      ),
-    [status?.SidebarModulesAdmin]
-  )
+  const hideWallet = auth?.user?.permissions?.hide_wallet === true // CUSTOM(brand): per-user wallet hiding
+
+  const adminConfig = useMemo(() => {
+    const parsed = parseSidebarConfig(
+      status?.SidebarModulesAdmin as string | null | undefined
+    )
+    if (!hideWallet) return parsed
+    return {
+      ...parsed,
+      personal: {
+        ...parsed.personal,
+        topup: false,
+      },
+    }
+  }, [status?.SidebarModulesAdmin, hideWallet])
 
   const userConfig = useMemo(() => {
     // If the backend marks the user as unable to configure the sidebar
@@ -323,9 +331,20 @@ export function useIsSidebarModuleVisible(url: string): boolean {
   const { status } = useStatus()
   const { auth } = useAuthStore()
 
-  const adminConfig = parseSidebarConfig(
+  const parsedAdmin = parseSidebarConfig(
     status?.SidebarModulesAdmin as string | null | undefined
   )
+  // CUSTOM(brand): per-user wallet hiding
+  const adminConfig =
+    auth?.user?.permissions?.hide_wallet === true
+      ? {
+          ...parsedAdmin,
+          personal: {
+            ...parsedAdmin.personal,
+            topup: false,
+          },
+        }
+      : parsedAdmin
   const userConfig =
     auth?.user?.permissions?.sidebar_settings === false
       ? null

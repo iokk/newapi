@@ -44,6 +44,7 @@ export const userFormSchema = z.object({
   admin_permissions: z
     .record(z.string(), z.record(z.string(), z.boolean()))
     .optional(),
+  hide_wallet: z.boolean().optional(), // CUSTOM(brand): admin-managed wallet visibility flag
 })
 
 export type UserFormValues = z.infer<typeof userFormSchema>
@@ -62,6 +63,7 @@ export const USER_FORM_DEFAULT_VALUES: UserFormValues = {
   remark: '',
   // Filled against the backend catalog at render time; see UsersMutateDrawer.
   admin_permissions: {},
+  hide_wallet: false, // CUSTOM(brand): allow self-service top-up by default
 }
 
 // ============================================================================
@@ -80,6 +82,7 @@ export function transformFormDataToPayload(
     username: data.username,
     display_name: data.display_name || data.username,
     password: data.password || undefined,
+    hide_wallet: Boolean(data.hide_wallet), // CUSTOM(brand): persist hide_wallet on create and update
   }
 
   const role = userId === undefined ? data.role || 1 : (data.role ?? 0)
@@ -122,5 +125,6 @@ export function transformUserToFormDefaults(user: User): UserFormValues {
     group: user.group || DEFAULT_GROUP,
     remark: user.remark || '',
     admin_permissions: user.admin_permissions ?? {},
+    hide_wallet: Boolean(user.hide_wallet), // CUSTOM(brand): load admin-managed hide_wallet flag
   }
 }

@@ -464,6 +464,9 @@ func GetUser(c *gin.Context) {
 		return
 	}
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
+	// CUSTOM(brand): expose admin-managed hide_wallet flag to user edit drawer
+	hideWallet := user.GetSetting().HideWallet
+	user.HideWallet = &hideWallet
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -558,6 +561,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 	userSetting := user.GetSetting()
 	permissions := calculateUserPermissions(user.Role)
 	permissions["admin_permissions"] = authz.Capabilities(user.Id, user.Role)
+	permissions["hide_wallet"] = userSetting.HideWallet // CUSTOM(brand): propagate admin-managed wallet visibility
 	return map[string]any{
 		"id":                user.Id,
 		"username":          user.Username,
@@ -763,6 +767,12 @@ func UpdateUser(c *gin.Context) {
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		if err := updatedUser.EditWithTx(tx, updatePassword); err != nil {
 			return err
+		}
+		// CUSTOM(brand): persist admin-managed hide_wallet flag inside user.setting
+		if updatedUser.HideWallet != nil {
+			if err := model.UpdateUserHideWalletWithTx(tx, updatedUser.Id, *updatedUser.HideWallet); err != nil {
+				return err
+			}
 		}
 		touched, err := updateAdminPermissionsForUserInTx(c, tx, updatedUser.Id, originUser.Role, updatedUser.AdminPermissions)
 		authzTouched = touched
@@ -1104,6 +1114,12 @@ func CreateUser(c *gin.Context) {
 	if err := model.DB.Transaction(func(tx *gorm.DB) error {
 		if err := cleanUser.InsertWithTx(tx, 0); err != nil {
 			return err
+		}
+		// CUSTOM(brand): persist admin-managed hide_wallet flag on user creation
+		if user.HideWallet != nil && *user.HideWallet {
+			if err := model.UpdateUserHideWalletWithTx(tx, cleanUser.Id, true); err != nil {
+				return err
+			}
 		}
 		touched, err := updateAdminPermissionsForUserInTx(c, tx, cleanUser.Id, cleanUser.Role, user.AdminPermissions)
 		authzTouched = touched

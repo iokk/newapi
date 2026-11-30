@@ -112,6 +112,7 @@ type User struct {
 	LastLoginAt          int64                      `json:"last_login_at" gorm:"default:0;column:last_login_at"`
 	AuthVersion          int64                      `json:"-" gorm:"type:bigint;not null;default:1;column:auth_version"`
 	AdminPermissions     map[string]map[string]bool `json:"admin_permissions,omitempty" gorm:"-:all"`
+	HideWallet           *bool                      `json:"hide_wallet,omitempty" gorm:"-:all"` // CUSTOM(brand): admin-managed wallet visibility flag persisted inside setting JSON
 }
 
 func (user *User) ToBaseUser() *UserBase {
@@ -195,6 +196,24 @@ func UpdateUserSetting(userId int, setting dto.UserSetting) error {
 		return err
 	}
 	return PublishUserAuthCache(userId)
+}
+
+// CUSTOM(brand): update only the admin-managed hide_wallet flag inside user.setting without clobbering other preferences.
+func UpdateUserHideWalletWithTx(tx *gorm.DB, userId int, hideWallet bool) error {
+	if userId <= 0 {
+		return common.NewMessage("ID is empty!")
+	}
+	var current User
+	if err := tx.Select("id", "setting").First(&current, userId).Error; err != nil {
+		return err
+	}
+	setting := current.GetSetting()
+	setting.HideWallet = hideWallet
+	settingBytes, err := common.Marshal(setting)
+	if err != nil {
+		return err
+	}
+	return tx.Model(&User{}).Where("id = ?", userId).Update("setting", string(settingBytes)).Error
 }
 
 // userBindColumns 允许通过 UpdateUserBindColumn 更新的第三方账号绑定列白名单。

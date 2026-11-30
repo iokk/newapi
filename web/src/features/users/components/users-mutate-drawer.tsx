@@ -64,6 +64,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { Switch } from '@/components/ui/switch' // CUSTOM(brand): hide_wallet toggle
 import { Textarea } from '@/components/ui/textarea'
 import {
   ADMIN_PERMISSION_ACTIONS,
@@ -413,12 +414,36 @@ export function UsersMutateDrawer({
                           }
                         />
                       </FormControl>
-                      <PasswordStrength
-                        id='user-password-strength'
-                        value={field.value ?? ''}
-                        quietWhenEmpty={isUpdate}
-                      />
-                      <FormMessage />
+                        <PasswordStrength
+                          id='user-password-strength'
+                          value={field.value ?? ''}
+                          quietWhenEmpty={isUpdate}
+                        />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                {/* CUSTOM(brand): admin toggle to hide wallet UI and block self-service top-up/subscription */}
+                <FormField
+                  control={form.control}
+                  name='hide_wallet'
+                  render={({ field }) => (
+                    <FormItem className='flex items-center justify-between rounded-md border p-3'>
+                      <div className='space-y-0.5 pr-3'>
+                        <FormLabel className='text-sm'>
+                          隐藏充值界面（禁止自助充值）
+                        </FormLabel>
+                        <FormDescription className='text-xs'>
+                          开启后隐藏该用户的钱包/充值入口，并禁止自助充值与订阅购买，保留余额展示。
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={Boolean(field.value)}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
                     </FormItem>
                   )}
                 />
