@@ -23,6 +23,16 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  type TooltipContentProps,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import { toast } from 'sonner'
 
 import { CopyButton } from '@/components/copy-button'
@@ -51,9 +61,16 @@ import type { ApiKey } from '@/features/keys/types'
 import { getSelfSubscriptionFull } from '@/features/subscriptions/api'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
+import { toIntlLocale } from '@/i18n/languages'
 import { getUserModels } from '@/lib/api'
 import { getAnnouncementColorClass } from '@/lib/colors'
-import { formatNumber, formatQuota } from '@/lib/format'
+import { formatLocalCurrencyAmount, getCurrencyDisplay } from '@/lib/currency'
+import {
+  formatCompactNumber,
+  formatNumber,
+  formatQuota,
+  quotaUnitsToDollars,
+} from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { ROLE } from '@/lib/roles'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -66,6 +83,7 @@ import {
   type AccountHealthState,
   buildDailyTrendPoints,
   buildOverviewCurlSnippet,
+  type DailyTrendPoint,
   isColdStartUser,
   normalizeOverviewBaseUrl,
   pickOverviewExampleModel,
@@ -102,6 +120,37 @@ const HEALTH_META: Record<
   },
 }
 
+interface OverviewChartPoint extends DailyTrendPoint {
+  displayAmount: number
+}
+
+function OverviewTrendTooltip({
+  active,
+  payload,
+}: Partial<TooltipContentProps<number, string>>) {
+  const { t, i18n } = useTranslation()
+  if (!active || !payload || payload.length === 0) {
+    return null
+  }
+  const point = payload[0]?.payload as OverviewChartPoint | undefined
+  if (!point) {
+    return null
+  }
+  const intlLocale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+
+  return (
+    <div className='bg-popover/95 text-popover-foreground rounded-lg border px-3 py-2 text-xs shadow-sm backdrop-blur-xs'>
+      <p className='text-foreground font-mono tabular-nums'>
+        {t('{{date}} Usage {{quota}} ({{count}} requests)', {
+          date: point.label,
+          quota: formatQuota(point.quota),
+          count: formatNumber(point.requests, intlLocale),
+        })}
+      </p>
+    </div>
+  )
+}
+
 /**
  * OpenRouter Asset Focus + Cloudflare Progressive Disclosure Overview:
  * - Single primary visual anchor: Available Balance & Usage paired with 7-day monochrome trend.
@@ -110,7 +159,8 @@ const HEALTH_META: Record<
  * - Admin ops health panels collapsed behind a 1-line summary bar by default to preserve visual clarity.
  */
 export function BrandOverviewDashboard() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const intlLocale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const user = useAuthStore((state) => state.auth.user)
   const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
   const isWalletVisible = useIsSidebarModuleVisible('/wallet')
@@ -132,7 +182,6 @@ export function BrandOverviewDashboard() {
   const [adminHealthOpen, setAdminHealthOpen] = useState(false)
   const [pingStatus, setPingStatus] = useState<PingStatus>(getDefaultPingStatus)
   const [copyingCurl, setCopyingCurl] = useState(false)
-  const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null)
 
   const sevenDayRange = useMemo(() => computeTimeRange(7), [])
 
@@ -226,9 +275,27 @@ export function BrandOverviewDashboard() {
     () => trendPoints.reduce((sum, pt) => sum + pt.requests, 0),
     [trendPoints]
   )
-  const maxTrendQuota = useMemo(
-    () => Math.max(0, ...trendPoints.map((pt) => pt.quota)),
+  const chartTrendPoints = useMemo<OverviewChartPoint[]>(
+    () =>
+      trendPoints.map((pt) => ({
+        ...pt,
+        displayAmount: Number(quotaUnitsToDollars(pt.quota).toFixed(6)),
+      })),
     [trendPoints]
+  )
+  const formatYAxisTick = useCallback(
+    (value: number) => {
+      const { meta } = getCurrencyDisplay()
+      if (meta.kind === 'tokens') {
+        return formatCompactNumber(value, intlLocale)
+      }
+      return formatLocalCurrencyAmount(value, {
+        digitsLarge: 2,
+        digitsSmall: 4,
+        abbreviate: true,
+      })
+    },
+    [intlLocale]
   )
 
   const healthState = useMemo(
@@ -324,9 +391,6 @@ export function BrandOverviewDashboard() {
       )
     }
   }
-
-  const activeHoveredDay =
-    hoveredDayIndex !== null ? trendPoints[hoveredDayIndex] : null
 
   let pingLabel: ReactNode = t('Ping')
   if (pingStatus.testing) {
@@ -607,16 +671,10 @@ export function BrandOverviewDashboard() {
                       {t('7-Day Usage Trend')}
                     </h2>
                     <p className='text-muted-foreground font-mono text-xs tabular-nums'>
-                      {activeHoveredDay
-                        ? t('{{date}} Usage {{quota}} ({{count}} requests)', {
-                            date: activeHoveredDay.label,
-                            quota: formatQuota(activeHoveredDay.quota),
-                            count: formatNumber(activeHoveredDay.requests),
-                          })
-                        : t('7-Day Total {{quota}} ({{count}} requests)', {
-                            quota: formatQuota(sevenDayQuotaTotal),
-                            count: formatNumber(sevenDayRequestTotal),
-                          })}
+                      {t('7-Day Total {{quota}} ({{count}} requests)', {
+                        quota: formatQuota(sevenDayQuotaTotal),
+                        count: formatNumber(sevenDayRequestTotal, intlLocale),
+                      })}
                     </p>
                   </div>
                   <Link
@@ -638,61 +696,83 @@ export function BrandOverviewDashboard() {
                   </div>
                 )}
                 {!trendQuery.isLoading && sevenDayRequestTotal > 0 && (
-                  <div className='grid h-36 grid-cols-7 items-end gap-2.5 sm:gap-3'>
-                    {trendPoints.map((pt, idx) => {
-                      const ratio =
-                        maxTrendQuota > 0
-                          ? Math.max(0.06, pt.quota / maxTrendQuota)
-                          : 0.04
-                      const isHovered = hoveredDayIndex === idx
-                      let barToneClass = 'bg-muted'
-                      if (pt.quota > 0) {
-                        barToneClass = isHovered
-                          ? 'bg-foreground'
-                          : 'bg-foreground/75 group-hover:bg-foreground'
-                      }
-                      return (
-                        <button
-                          key={pt.dateKey}
-                          type='button'
-                          onMouseEnter={() => setHoveredDayIndex(idx)}
-                          onMouseLeave={() => setHoveredDayIndex(null)}
-                          onFocus={() => setHoveredDayIndex(idx)}
-                          onBlur={() => setHoveredDayIndex(null)}
-                          aria-label={t(
-                            '{{date}}: {{quota}}, {{count}} requests',
-                            {
-                              date: pt.label,
-                              quota: formatQuota(pt.quota),
-                              count: pt.requests,
-                            }
-                          )}
-                          className='group flex h-full flex-col items-center justify-end gap-2 outline-none'
-                        >
-                          <div className='flex w-full flex-1 items-end'>
-                            <div
-                              style={{
-                                height: `${Math.round(ratio * 100)}%`,
-                              }}
-                              className={cn(
-                                'w-full rounded-t-md transition-colors',
-                                barToneClass
-                              )}
-                            />
-                          </div>
-                          <span
-                            className={cn(
-                              'font-mono text-[11px] tabular-nums transition-colors',
-                              isHovered
-                                ? 'text-foreground font-medium'
-                                : 'text-muted-foreground'
-                            )}
+                  <div className='h-36 w-full' data-testid='overview-7d-chart'>
+                    <ResponsiveContainer
+                      width='100%'
+                      height='100%'
+                      initialDimension={{ width: 480, height: 144 }}
+                    >
+                      <AreaChart
+                        data={chartTrendPoints}
+                        margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
+                      >
+                        <defs>
+                          <linearGradient
+                            id='overview-7d-grad'
+                            x1='0'
+                            y1='0'
+                            x2='0'
+                            y2='1'
                           >
-                            {pt.label}
-                          </span>
-                        </button>
-                      )
-                    })}
+                            <stop
+                              offset='0%'
+                              stopColor='#3b82f6'
+                              stopOpacity={0.12}
+                            />
+                            <stop
+                              offset='100%'
+                              stopColor='#3b82f6'
+                              stopOpacity={0}
+                            />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid
+                          strokeDasharray='3 3'
+                          vertical={false}
+                          stroke='var(--border)'
+                        />
+                        <XAxis
+                          dataKey='label'
+                          tickLine={false}
+                          axisLine={false}
+                          tickMargin={6}
+                          tick={{
+                            fontSize: 11,
+                            fill: 'var(--muted-foreground)',
+                          }}
+                        />
+                        <YAxis
+                          tickLine={false}
+                          axisLine={false}
+                          width={48}
+                          tickMargin={4}
+                          tick={{
+                            fontSize: 11,
+                            fill: 'var(--muted-foreground)',
+                          }}
+                          tickFormatter={formatYAxisTick}
+                        />
+                        <Tooltip
+                          cursor={{
+                            stroke: 'var(--border)',
+                            strokeWidth: 1,
+                            strokeDasharray: '3 3',
+                          }}
+                          content={<OverviewTrendTooltip />}
+                        />
+                        <Area
+                          type='monotone'
+                          dataKey='displayAmount'
+                          stroke='#3b82f6'
+                          strokeWidth={1.5}
+                          fill='url(#overview-7d-grad)'
+                          fillOpacity={1}
+                          dot={false}
+                          activeDot={{ r: 3.5, strokeWidth: 1.5 }}
+                          isAnimationActive={false}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
                   </div>
                 )}
               </div>

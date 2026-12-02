@@ -8049,6 +8049,21 @@
     "No usage data in this time range": "此时间范围内暂无调用数据",
     "API & Client Quick Setup": "接口与客户端接入",
     "Ready": "服务正常",
-    "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.": "支持一键接入 Cursor、Claude Code、Cherry Studio、Chatbox 及 OpenAI / Anthropic SDK。"
+    "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.": "支持一键接入 Cursor、Claude Code、Cherry Studio、Chatbox 及 OpenAI / Anthropic SDK。",
+    "Top Up": "充值",
+    "Total Spend": "总消费",
+    "Cache Hit Rate": "缓存命中率",
+    "Avg RPM / TPM": "平均 RPM / TPM",
+    "Model Usage Trend": "模型消耗趋势",
+    "Line": "折线",
+    "Stacked Bar": "堆叠柱",
+    "Top Models by Spend": "模型消费排行",
+    "Token & Cache Breakdown": "Token 与缓存明细",
+    "Input & Output": "输入 & 输出",
+    "Cache Read Share": "缓存读取占比",
+    "No model spend recorded yet": "暂无模型消费记录",
+    "Failed to load usage data": "加载用量数据失败",
+    "Calls: {{count}}": "调用 {{count}} 次",
+    "Top {{count}} models + Other": "前 {{count}} 活跃模型 + 其他"
   }
 }
