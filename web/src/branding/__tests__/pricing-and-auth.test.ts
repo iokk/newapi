@@ -21,6 +21,7 @@ import type { TFunction } from 'i18next'
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { resolveBrandApiBaseUrl } from '@/branding/api-base'
 import { BrandTelemetryBanner } from '@/branding/brand-telemetry-banner'
 import {
   filterVisibleGroups,
@@ -250,5 +251,40 @@ describe('brand pricing & auth helpers', () => {
     expect(screen.queryByRole('link', { name: /Live Status Page/i })).toBeNull()
     expect(document.body.innerHTML).not.toContain('status.bozzii.com')
     vi.restoreAllMocks()
+  })
+
+  it('aligns resolveBrandApiBaseUrl with Go ClientLinkAPIBase for /V1/ and invalid/non-http api_info entries', () => {
+    expect(
+      resolveBrandApiBaseUrl({
+        api_info_enabled: true,
+        api_info: [{ url: ' https://api.bozzii.com/V1/ ' }],
+        server_address: 'https://ai.bozzii.com',
+      })
+    ).toBe('https://api.bozzii.com')
+
+    expect(
+      resolveBrandApiBaseUrl({
+        api_info_enabled: true,
+        api_info: [
+          { url: 'ftp://bad.bozzii.com' },
+          { url: '/relative' },
+          { url: 'javascript:alert(1)' },
+          { url: 'https://api.bozzii.com/V1' },
+        ],
+        server_address: 'https://ai.bozzii.com',
+      })
+    ).toBe('https://api.bozzii.com')
+
+    expect(
+      resolveBrandApiBaseUrl({
+        api_info_enabled: true,
+        api_info: [
+          { url: 'ftp://bad.bozzii.com' },
+          { url: 'https://' },
+          { url: 'file:///etc/passwd' },
+        ],
+        server_address: 'https://ai.bozzii.com',
+      })
+    ).toBe('https://ai.bozzii.com')
   })
 })

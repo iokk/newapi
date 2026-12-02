@@ -275,6 +275,13 @@ describe('auth resilience helpers', () => {
       ).toBeInTheDocument()
       expect(document.querySelector('#cf-turnstile')).toBeNull()
       expect(onExpire).toHaveBeenCalledTimes(1)
+
+      // Retry after stalled timeout re-mounts #cf-turnstile and clears failure banner
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      expect(document.querySelector('#cf-turnstile')).not.toBeNull()
+      expect(
+        screen.queryByText('Verification widget failed to load. Please retry.')
+      ).toBeNull()
       unmount()
 
       // error-callback from Cloudflare widget triggers loadFailed + onExpire
@@ -314,6 +321,70 @@ describe('auth resilience helpers', () => {
       expect(
         screen.queryByText('Verification widget failed to load. Please retry.')
       ).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps an already-rendered Turnstile widget alive past 9s when awaiting user interaction', () => {
+    vi.useFakeTimers()
+    try {
+      const existingScript = document.createElement('script')
+      existingScript.id = 'cf-turnstile'
+      document.head.appendChild(existingScript)
+
+      let capturedVerifyCb: ((token: string) => void) | undefined
+      window.turnstile = {
+        render: (_el, opts) => {
+          capturedVerifyCb = opts.callback as (token: string) => void
+          return 'wid-1'
+        },
+      }
+      const onVerify = vi.fn()
+      const onExpire = vi.fn()
+      const { unmount } = render(
+        <Turnstile
+          siteKey='test-site-key'
+          onVerify={onVerify}
+          onExpire={onExpire}
+        />
+      )
+
+      expect(screen.queryByText('Initializing human verification...')).toBeNull()
+      act(() => {
+        vi.advanceTimersByTime(15_000)
+      })
+      expect(document.querySelector('#cf-turnstile')).not.toBeNull()
+      expect(
+        screen.queryByText('Verification widget failed to load. Please retry.')
+      ).toBeNull()
+      expect(onExpire).not.toHaveBeenCalled()
+
+      act(() => {
+        capturedVerifyCb?.('tok-interactive')
+      })
+      expect(onVerify).toHaveBeenCalledWith('tok-interactive')
+      unmount()
+
+      // Empty/falsy widgetId still triggers the 9s readiness stall timeout
+      window.turnstile = {
+        render: () => '',
+      }
+      render(
+        <Turnstile
+          siteKey='test-site-key'
+          onVerify={vi.fn()}
+          onExpire={onExpire}
+        />
+      )
+      act(() => {
+        vi.advanceTimersByTime(9_000)
+      })
+      expect(
+        screen.getByText('Verification widget failed to load. Please retry.')
+      ).toBeInTheDocument()
+      expect(document.querySelector('#cf-turnstile')).toBeNull()
+      expect(onExpire).toHaveBeenCalledTimes(1)
     } finally {
       vi.useRealTimers()
     }

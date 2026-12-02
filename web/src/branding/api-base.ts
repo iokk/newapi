@@ -48,6 +48,18 @@ export function resolveBrandConsoleOrigin(status?: StatusLike): string {
   return normalizeOverviewBaseUrl()
 }
 
+function isValidHttpUrl(candidate: string): boolean {
+  try {
+    const parsed = new URL(candidate)
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.hostname !== ''
+    )
+  } catch {
+    return false
+  }
+}
+
 /**
  * Resolve the public API gateway base URL (`api_info[0].url` when
  * `api_info_enabled !== false`, stripped of trailing `/` and `/v1`), falling back
@@ -65,7 +77,10 @@ export function resolveBrandApiBaseUrl(status?: StatusLike): string {
         if (item && typeof item === 'object') {
           const url = (item as Record<string, unknown>).url
           if (typeof url === 'string' && url.trim() !== '') {
-            return normalizeOverviewBaseUrl(url)
+            const normalized = normalizeOverviewBaseUrl(url)
+            if (isValidHttpUrl(normalized)) {
+              return normalized
+            }
           }
         }
       }

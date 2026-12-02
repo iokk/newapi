@@ -201,8 +201,9 @@ export function normalizeOverviewBaseUrl(sourceUrl?: string): string {
   }
   return trimmed
     .replace(/\/+$/, '')
-    .replace(/\/v1\/chat\/completions$/, '')
-    .replace(/\/v1$/, '')
+    .replace(/\/v1\/chat\/completions$/i, '')
+    .replace(/\/v1$/i, '')
+    .replace(/\/+$/, '')
 }
 
 export function buildOverviewCurlSnippet(args: {

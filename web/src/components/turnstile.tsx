@@ -77,6 +77,10 @@ export function Turnstile({
       failWidget(true)
     }, 9000)
 
+    const clearReadinessTimer = () => {
+      window.clearTimeout(readinessTimer)
+    }
+
     const render = () => {
       if (cancelled || !ref.current || !window.turnstile || widgetId) return
       try {
@@ -84,12 +88,12 @@ export function Turnstile({
           sitekey: siteKey,
           callback: (token: string) => {
             verifiedRef.current = true
-            window.clearTimeout(readinessTimer)
+            clearReadinessTimer()
             setInitializing(false)
             onVerifyRef.current(token)
           },
           'error-callback': () => {
-            window.clearTimeout(readinessTimer)
+            clearReadinessTimer()
             failWidget(false)
           },
           'expired-callback': () => {
@@ -98,17 +102,18 @@ export function Turnstile({
           },
         })
         if (widgetId) {
+          clearReadinessTimer()
           setInitializing(false)
         }
       } catch {
-        window.clearTimeout(readinessTimer)
+        clearReadinessTimer()
         failWidget(false)
       }
     }
 
     const cleanup = () => {
       cancelled = true
-      window.clearTimeout(readinessTimer)
+      clearReadinessTimer()
       if (widgetId && window.turnstile?.remove) {
         try {
           window.turnstile.remove(widgetId)
@@ -129,7 +134,7 @@ export function Turnstile({
     if (existing) {
       const handleLoad = () => render()
       const handleError = () => {
-        window.clearTimeout(readinessTimer)
+        clearReadinessTimer()
         failWidget(true)
       }
       existing.addEventListener('load', handleLoad)
@@ -149,7 +154,7 @@ export function Turnstile({
     s.defer = true
     const handleLoad = () => render()
     const handleError = () => {
-      window.clearTimeout(readinessTimer)
+      clearReadinessTimer()
       failWidget(true)
     }
     s.addEventListener('load', handleLoad)
