@@ -208,6 +208,7 @@ describe('user-shell', () => {
     expect(titles).toEqual([
       'Overview',
       'API Keys',
+      'Client Setup',
       'Usage Logs',
       'Wallet',
       'Playground',
@@ -277,7 +278,7 @@ describe('user-shell', () => {
       (i) => i.title === 'Settings & Support'
     )
     expect(settingsItem && 'url' in settingsItem && settingsItem.url).toBe(
-      '/client-config'
+      '/contact'
     )
 
     const allSettingsHidden = createFullUserRootNavGroups({
@@ -299,8 +300,17 @@ describe('user-shell', () => {
     ).toBe(false)
   })
 
-  it('returns the user-settings drill-in view on /profile and /client-config and honors rootNavGroups visibility', () => {
+  it('returns the user-settings drill-in view on /profile and /contact while keeping /client-config in root workspace', () => {
     const fullGroups = createFullUserRootNavGroups()
+    const clientConfigRoot = resolveUserSidebarView(
+      '/client-config',
+      fullGroups,
+      false,
+      identityT
+    )
+    expect(clientConfigRoot?.key).toBe('__root')
+    expect(clientConfigRoot?.view).toBeNull()
+
     const profileView = resolveUserSidebarView(
       '/profile',
       fullGroups,
@@ -316,35 +326,30 @@ describe('user-shell', () => {
     })
     expect(profileView?.navGroups.map((g) => g.id)).toEqual([
       'user-account',
-      'user-setup-support',
+      'user-support',
     ])
     expect(
       profileView?.navGroups[0]?.items.map((i) => ('url' in i ? i.url : ''))
     ).toEqual(['/profile', '/security'])
     expect(
       profileView?.navGroups[1]?.items.map((i) => ('url' in i ? i.url : ''))
-    ).toEqual(['/client-config', '/contact'])
+    ).toEqual(['/contact'])
 
     const filteredGroups = createFullUserRootNavGroups({
       hideProfile: true,
       hideSecurity: true,
-      hideContact: true,
     })
-    const clientConfigView = resolveUserSidebarView(
-      '/client-config',
+    const contactView = resolveUserSidebarView(
+      '/contact',
       filteredGroups,
       false,
       identityT
     )
-    expect(clientConfigView?.key).toBe(USER_SETTINGS_VIEW_ID)
-    expect(clientConfigView?.navGroups.map((g) => g.id)).toEqual([
-      'user-setup-support',
-    ])
+    expect(contactView?.key).toBe(USER_SETTINGS_VIEW_ID)
+    expect(contactView?.navGroups.map((g) => g.id)).toEqual(['user-support'])
     expect(
-      clientConfigView?.navGroups[0]?.items.map((i) =>
-        'url' in i ? i.url : ''
-      )
-    ).toEqual(['/client-config'])
+      contactView?.navGroups[0]?.items.map((i) => ('url' in i ? i.url : ''))
+    ).toEqual(['/contact'])
   })
 
   it('getSearchableNavGroups keeps internal routes and strips external links', () => {
