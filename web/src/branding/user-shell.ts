@@ -31,12 +31,7 @@ import type {
   TopNavLink,
 } from '@/components/layout/types'
 
-export const USER_SETTINGS_PATHS = [
-  '/profile',
-  '/security',
-  '/client-config',
-  '/contact',
-] as const
+export const USER_SETTINGS_PATHS = ['/profile', '/security', '/contact'] as const
 
 export const ADMIN_CONSOLE_PATHS = [
   '/channels',
@@ -52,8 +47,7 @@ export const ADMIN_CONSOLE_PATHS = [
 export const USER_SETTINGS_VIEW_ID = 'user-settings'
 export const ADMIN_CONSOLE_VIEW_ID = 'admin-console'
 
-const USER_SETTINGS_PATH_PATTERN =
-  /^\/(profile|security|client-config|contact)(\/|$)/
+const USER_SETTINGS_PATH_PATTERN = /^\/(profile|security|contact)(\/|$)/
 
 const ADMIN_CONSOLE_PATH_PATTERN =
   /^\/(channels|models|users|redemption-codes|subscriptions|system-info|task-plugins|request-processing)(\/|$)/
@@ -158,15 +152,10 @@ export function resolveUserSidebarView(
         ),
       },
       {
-        id: 'user-setup-support',
-        title: t('Setup & Support'),
+        id: 'user-support',
+        title: t('Support'),
         items: pickVisibleLinks(
           [
-            {
-              title: t('Client Setup'),
-              url: '/client-config',
-              icon: Plug,
-            },
             {
               title: t('Contact Support'),
               url: '/contact',
@@ -205,6 +194,11 @@ export function resolveUserSidebarView(
         title: t('API Keys'),
         url: '/keys',
         icon: Key,
+      },
+      {
+        title: t('Client Setup'),
+        url: '/client-config',
+        icon: Plug,
       },
       {
         title: t('Usage Logs'),
