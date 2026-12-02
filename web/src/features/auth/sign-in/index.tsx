@@ -59,7 +59,7 @@ export function SignIn() {
 
         <UserAuthForm
           redirectTo={redirect}
-          defaultExpandLegacy={legacy === '1'}
+          defaultExpandLegacy={legacy === '1' || legacy === 'true'} // CUSTOM(brand): accept legacy=1 and legacy=true
         />
 
         {/* CUSTOM(brand): show passive TermsFooter when OIDC owns primary consent */}

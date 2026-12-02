@@ -21,6 +21,8 @@ import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { resolveBrandApiBaseUrl, resolveBrandConsoleOrigin } from '@/branding/api-base' // CUSTOM(brand): separate API gateway endpoint from console homepage
+import { pickDefaultCCSwitchModels } from '@/branding/client-config-helpers' // CUSTOM(brand): prefill flagship default models
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -55,27 +57,14 @@ const APP_CONFIGS = {
 
 type AppType = keyof typeof APP_CONFIGS
 
-function getServerAddress(): string {
-  try {
-    const raw = localStorage.getItem('status')
-    if (raw) {
-      const status = JSON.parse(raw)
-      if (status.server_address) return status.server_address
-    }
-  } catch {
-    /* empty */
-  }
-  return window.location.origin
-}
-
 function buildCCSwitchURL(
   app: string,
   name: string,
   models: Record<string, string>,
   apiKey: string
 ): string {
-  const serverAddress = getServerAddress()
-  const endpoint = app === 'codex' ? `${serverAddress}/v1` : serverAddress
+  const apiBase = resolveBrandApiBaseUrl() // CUSTOM(brand): use API gateway endpoint
+  const endpoint = app === 'codex' ? `${apiBase}/v1` : apiBase
   const params = new URLSearchParams()
   params.set('resource', 'provider')
   params.set('app', app)
@@ -85,7 +74,7 @@ function buildCCSwitchURL(
   for (const [k, v] of Object.entries(models)) {
     if (v) params.set(k, v)
   }
-  params.set('homepage', serverAddress)
+  params.set('homepage', resolveBrandConsoleOrigin()) // CUSTOM(brand): keep console homepage
   params.set('enabled', 'true')
   return `ccswitch://v1/import?${params.toString()}`
 }
@@ -99,8 +88,10 @@ interface Props {
 
 export function CCSwitchDialog(props: Props) {
   const { t } = useTranslation()
-  const [app, setApp] = useState<AppType>('claude')
-  const [name, setName] = useState<string>(APP_CONFIGS.claude.defaultName)
+  const [app, setApp] = useState<AppType>(props.initialApp ?? 'claude') // CUSTOM(brand): align initial app state with props.initialApp
+  const [name, setName] = useState<string>(
+    APP_CONFIGS[props.initialApp ?? 'claude'].defaultName
+  )
   const [models, setModels] = useState<Record<string, string>>({})
 
   const { data: modelsData } = useQuery({
@@ -126,6 +117,16 @@ export function CCSwitchDialog(props: Props) {
       setName(APP_CONFIGS[initialApp].defaultName)
     }
   }, [props.open, props.initialApp])
+
+  // CUSTOM(brand): prefill flagship default models once per open/app when available
+  useEffect(() => {
+    const items = modelsData?.data
+    if (!props.open || !items?.length) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setModels((prev) =>
+      prev.model ? prev : pickDefaultCCSwitchModels(app, items)
+    )
+  }, [props.open, app, modelsData?.data])
 
   const currentConfig = APP_CONFIGS[app]
 

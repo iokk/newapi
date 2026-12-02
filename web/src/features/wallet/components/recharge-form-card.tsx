@@ -309,7 +309,7 @@ export function RechargeFormCard({
                       )
                       const isSelected = selectedPreset === preset.value
                       const presetMeta = currencyPrefix
-                        ? getBrandPresetMeta(preset.value)
+                        ? getBrandPresetMeta(preset.value, t) // CUSTOM(brand): pass translator for ZH/EN preset labels
                         : null
 
                       if (compactLayout) {
@@ -736,7 +736,9 @@ export function RechargeFormCard({
           </Label>
         </div>
         <p className='text-muted-foreground text-xs leading-relaxed'>
-          输入企业发放或活动兑换码，额度即时入账且永不过期
+          {t(
+            'Enter a corporate or promotional redemption code; credits are added immediately and never expire.'
+          )}
         </p>
       </div>
       <div className='space-y-2'>
@@ -804,10 +806,12 @@ export function RechargeFormCard({
         <div className='flex flex-col justify-between gap-2 sm:flex-row sm:items-end'>
           <div className='space-y-0.5'>
             <h2 className='text-foreground text-base font-semibold tracking-tight'>
-              按量余额充值与兑换
+              {t('Pay-as-you-go Top Up & Redeem')}
             </h2>
             <p className='text-muted-foreground text-xs'>
-              余额永久有效，用于无套餐调用或订阅超额自动衔接。
+              {t(
+                'Wallet balance never expires and is used for pay-as-you-go calls or subscription overage.'
+              )}
             </p>
           </div>
           {onOpenBilling && (

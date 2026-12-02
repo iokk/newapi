@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/console_setting" // CUSTOM(brand)
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/glebarez/sqlite"
@@ -26,6 +27,7 @@ func setupClientLinkTest(t *testing.T) *model.User {
 	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Token{}, &model.Log{}))
 	prevDB, prevLog, prevRedis := model.DB, model.LOG_DB, common.RedisEnabled
 	prevSetting, prevAddr := *operation_setting.GetClientLinkSetting(), system_setting.ServerAddress
+	prevConsole := *console_setting.GetConsoleSetting() // CUSTOM(brand): isolate ApiInfo across tests
 	prevLinkTTL, prevDownloadTTL := clientLinkTTL, clientLinkDownloadTTL
 	model.DB, model.LOG_DB, common.RedisEnabled = db, db, false
 	*operation_setting.GetClientLinkSetting() = operation_setting.ClientLinkSetting{
@@ -33,9 +35,11 @@ func setupClientLinkTest(t *testing.T) *model.User {
 		WorkBuddyModels: clientLinkTestTemplate, DshKeyEnv: "NEWAPI_API_KEY", DshProvidersYaml: "  site:\n    api: openai-responses",
 	}
 	system_setting.ServerAddress = "https://api.example.com/"
+	*console_setting.GetConsoleSetting() = console_setting.ConsoleSetting{ApiInfoEnabled: true}
 	t.Cleanup(func() {
 		model.DB, model.LOG_DB, common.RedisEnabled = prevDB, prevLog, prevRedis
 		*operation_setting.GetClientLinkSetting() = prevSetting
+		*console_setting.GetConsoleSetting() = prevConsole
 		system_setting.ServerAddress = prevAddr
 		clientLinkTTL, clientLinkDownloadTTL = prevLinkTTL, prevDownloadTTL
 	})
@@ -603,4 +607,85 @@ func TestClientLinkAutoAppendsChatModelsAndExcludesMedia(t *testing.T) {
 	assert.Contains(t, string(entBody), "gpt-6.2-sol")
 	assert.NotContains(t, string(entBody), "gemini-4-argon")
 	assert.NotContains(t, string(entBody), "gemini-3.8-flash")
+}
+
+// CUSTOM(brand): regression coverage for F1 (ClientLinkAPIBase & dual-host dedup) and F8 (Codex bozzii provider).
+func TestClientLinkAPIBaseAndDualHostDedup(t *testing.T) {
+	user := setupClientLinkTest(t)
+	system_setting.ServerAddress = "https://ai.example.com/"
+	*operation_setting.GetClientLinkSetting() = operation_setting.ClientLinkSetting{
+		Enabled: true,
+		WorkBuddyModels: `[
+			{"id":"m1","name":"AG","vendor":"x"},
+			{"id":"m2","name":"AG","vendor":"x","url":"https://custom/v1"},
+			{"id":"claude-sonnet-5-5"},
+			{"id":"gpt-6.1-sol"}
+		]`,
+		DshKeyEnv:        "NEWAPI_API_KEY",
+		DshProvidersYaml: "  site:\n    api: openai-responses",
+	}
+
+	// 1. ApiInfoEnabled=true normalizes trailing / and /v1 (case-insensitive), skips empty first entry.
+	cs := console_setting.GetConsoleSetting()
+	cs.ApiInfoEnabled = true
+	cs.ApiInfo = `[{"url":"  "},{"url":"https://api.example.com/V1/"}]`
+	assert.Equal(t, "https://api.example.com", ClientLinkAPIBase())
+
+	cs.ApiInfo = `[{"url":"https://api.example.com/v1"}]`
+	assert.Equal(t, "https://api.example.com", ClientLinkAPIBase())
+
+	// 2. ClientConfigBody emits API base for codex, claude, workbuddy while preserving custom url.
+	codexBody, err := ClientConfigBody(user.Id, "codex", 0)
+	require.NoError(t, err)
+	var codexCfg map[string]any
+	require.NoError(t, common.Unmarshal(codexBody, &codexCfg))
+	assert.Equal(t, "https://api.example.com/v1", codexCfg["base_url"])
+
+	claudeBody, err := ClientConfigBody(user.Id, "claude", 0)
+	require.NoError(t, err)
+	var claudeCfg map[string]any
+	require.NoError(t, common.Unmarshal(claudeBody, &claudeCfg))
+	assert.Equal(t, "https://api.example.com", claudeCfg["base_url"])
+
+	wbBody, err := ClientConfigBody(user.Id, "workbuddy", 0)
+	require.NoError(t, err)
+	var wbEntries []map[string]any
+	require.NoError(t, common.Unmarshal(wbBody, &wbEntries))
+	assert.Equal(t, "https://api.example.com/v1/chat/completions", wbEntries[0]["url"])
+	assert.Equal(t, "https://custom/v1", wbEntries[1]["url"])
+
+	// 3. Guides & install scripts keep web base for /c/, /k/, dedup both hosts, and use bozzii Codex provider.
+	wbGuide, err := ClientLinkGuide("workbuddy", ClientLinkBase(), "u-abc")
+	require.NoError(t, err)
+	assert.Contains(t, wbGuide, "https://ai.example.com/c/u-abc/code?t=workbuddy")
+	assert.Contains(t, wbGuide, "api.example.com 或 ai.example.com")
+	assert.NotContains(t, wbGuide, "{DEDUP_HOSTS}")
+
+	codexGuide, err := ClientLinkGuide("codex", ClientLinkBase(), "u-abc")
+	require.NoError(t, err)
+	assert.Contains(t, codexGuide, `model_provider="bozzii"`)
+	assert.Contains(t, codexGuide, `[model_providers.bozzii]`)
+	assert.NotContains(t, codexGuide, `model_provider="newapi"`)
+	assert.NotContains(t, codexGuide, `[model_providers.newapi]`)
+	assert.NotContains(t, codexGuide, "CUSTOM(brand)")
+
+	sh, err := ClientLinkInstallScript("workbuddy", ClientLinkBase(), "u-abc")
+	require.NoError(t, err)
+	assert.Contains(t, sh, "https://ai.example.com/c/u-abc/code?t=workbuddy")
+	assert.Contains(t, sh, "'ai.example.com', 'api.example.com'")
+
+	ps1, err := ClientLinkInstallScriptPS1(ClientLinkBase(), "u-abc")
+	require.NoError(t, err)
+	assert.Contains(t, ps1, "'ai.example.com', 'api.example.com'")
+	assert.Contains(t, ps1, "try {")
+	assert.Contains(t, ps1, "catch { $true }")
+	assert.NotContains(t, ps1, "`")
+
+	// 4. Fallback to ClientLinkBase() when ApiInfo is invalid/empty or ApiInfoEnabled is false.
+	cs.ApiInfo = `[{"url":"ftp://bad.example.com"},{"url":"not-a-url"}]`
+	assert.Equal(t, "https://ai.example.com", ClientLinkAPIBase())
+
+	cs.ApiInfo = `[{"url":"https://api.example.com"}]`
+	cs.ApiInfoEnabled = false
+	assert.Equal(t, "https://ai.example.com", ClientLinkAPIBase())
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/base32"
 	"encoding/hex"
 	"errors"
+	"net/url" // CUSTOM(brand): parse ApiInfo gateway URL
 	"sort"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/cachex"
 	"github.com/QuantumNous/new-api/setting" // CUSTOM(brand)
+	"github.com/QuantumNous/new-api/setting/console_setting" // CUSTOM(brand)
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/samber/hot"
@@ -115,6 +117,23 @@ func newClientLinkCode(prefix string) (string, error) {
 // ClientLinkBase is the public site address used in prompts, guides and model URLs.
 func ClientLinkBase() string {
 	return strings.TrimRight(system_setting.ServerAddress, "/")
+}
+
+// CUSTOM(brand): resolve public API gateway base URL from ApiInfo[0] when enabled, falling back to ClientLinkBase().
+func ClientLinkAPIBase() string {
+	if console_setting.GetConsoleSetting().ApiInfoEnabled {
+		for _, item := range console_setting.GetApiInfo() {
+			raw, _ := item["url"].(string)
+			u := strings.TrimRight(strings.TrimSpace(raw), "/")
+			if strings.HasSuffix(strings.ToLower(u), "/v1") {
+				u = strings.TrimRight(u[:len(u)-3], "/")
+			}
+			if parsed, err := url.Parse(u); err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != "" {
+				return u
+			}
+		}
+	}
+	return ClientLinkBase()
 }
 
 // clientLinkModelIDs returns the ids in the WorkBuddy template, or nil if it is missing or invalid.
@@ -336,7 +355,7 @@ func ClientConfigBody(userID int, target string, tokenID int) ([]byte, error) {
 		}
 		if target == "codex" {
 			return common.Marshal(map[string]any{
-				"api_key": apiKey, "base_url": ClientLinkBase() + "/v1",
+				"api_key": apiKey, "base_url": ClientLinkAPIBase() + "/v1", // CUSTOM(brand): use API gateway base
 				"models": models, "default_model": models[0],
 			})
 		}
@@ -362,7 +381,7 @@ func ClientConfigBody(userID int, target string, tokenID int) ([]byte, error) {
 			haikuModel = models[0]
 		}
 		return common.Marshal(map[string]any{
-			"api_key": apiKey, "base_url": ClientLinkBase(), "models": models,
+			"api_key": apiKey, "base_url": ClientLinkAPIBase(), "models": models, // CUSTOM(brand): use API gateway base
 			"default_model": models[0], "opus_model": opusModel,
 			"sonnet_model": sonnetModel, "haiku_model": haikuModel,
 		})
@@ -377,7 +396,7 @@ func ClientConfigBody(userID int, target string, tokenID int) ([]byte, error) {
 	}
 	filtered := make([]map[string]any, 0, len(entries))
 	seen := make(map[string]struct{}, len(entries))
-	defaultURL := ClientLinkBase() + "/v1/chat/completions"
+	defaultURL := ClientLinkAPIBase() + "/v1/chat/completions" // CUSTOM(brand): use API gateway base
 	for _, e := range entries {
 		id, _ := e["id"].(string)
 		if allowed != nil {

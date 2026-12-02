@@ -118,19 +118,28 @@ export function splitPlanSubtitle(subtitle?: string): {
  */
 const DEFAULT_TOPUP_PRESETS: readonly number[] = [10, 20, 50, 100, 200, 500]
 
-const PRESET_TAG_MAP: Record<number, { label: string; highlight?: boolean }> = {
-  10: { label: '体验' },
-  20: { label: '调试' },
-  50: { label: '日常' },
-  100: { label: '常用', highlight: true },
-  200: { label: '团队' },
-  500: { label: '企业' },
+const PRESET_TAG_MAP: Record<
+  number,
+  { labelKey: string; defaultLabel: string; highlight?: boolean }
+> = {
+  10: { labelKey: 'Preset: Trial', defaultLabel: '体验' },
+  20: { labelKey: 'Preset: Debug', defaultLabel: '调试' },
+  50: { labelKey: 'Preset: Daily', defaultLabel: '日常' },
+  100: { labelKey: 'Preset: Popular', defaultLabel: '常用', highlight: true },
+  200: { labelKey: 'Preset: Team', defaultLabel: '团队' },
+  500: { labelKey: 'Preset: Enterprise', defaultLabel: '企业' },
 }
 
 export function getBrandPresetMeta(
-  usdAmount: number
+  usdAmount: number,
+  t?: (key: string) => string
 ): { label: string; highlight?: boolean } | null {
-  return PRESET_TAG_MAP[usdAmount] ?? null
+  const entry = PRESET_TAG_MAP[usdAmount]
+  if (!entry) return null
+  return {
+    label: t ? t(entry.labelKey) : entry.defaultLabel,
+    ...(entry.highlight ? { highlight: true } : {}),
+  }
 }
 
 /**

@@ -131,7 +131,7 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/waffo/pay", middleware.RequireSelfTopUpAllowed(), middleware.CriticalRateLimit(), controller.RequestWaffoPay)
 				selfRoute.POST("/waffo-pancake/amount", controller.RequestWaffoPancakeAmount)
 				selfRoute.POST("/waffo-pancake/pay", middleware.RequireSelfTopUpAllowed(), middleware.CriticalRateLimit(), controller.RequestWaffoPancakePay)
-				selfRoute.POST("/aff_transfer", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota)
+				selfRoute.POST("/aff_transfer", middleware.RequireSelfTopUpAllowed(), middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota) // CUSTOM(brand): block wallet balance mutation when hide_wallet is enabled
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
 
 				// 2FA routes

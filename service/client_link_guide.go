@@ -12,6 +12,7 @@ const clientLinkDeviceHeader = `printf 'X-Client-Os: %s\nX-Client-Wb: %s\nX-Clie
 
 const clientLinkDeviceProbe = `w=$(cat "$HOME/.workbuddy/device-id" 2>/dev/null || cat "$HOME/.workbuddy-ai/device-id" 2>/dev/null); h=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4}'); [ -n "$h" ] || h=$(cat /proc/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Cryptography/MachineGuid 2>/dev/null | tr -d '\0\r\n'); `
 
+// CUSTOM(brand): dedup both API and console hosts in WorkBuddy guide
 const clientLinkWorkBuddyGuide = `# {HOST}：给 WorkBuddy 的配置步骤
 只在用户自己的电脑上做。不要发送任何模型请求或连通性测试；不要在回复里显示 Key 或文件内容；不要用读文件工具打开 models.json 或 .newapi-new.json（里面有 Key），合并请用脚本处理；本页只读一次，后面的命令照原样执行。
 
@@ -30,7 +31,7 @@ PowerShell（Windows）：$w = (Get-Content "$HOME/.workbuddy/device-id","$HOME/
 第 3 步：对每个配置目录分别处理它下面的 models.json（路径一律用 $HOME，不要写 ~ 或 %USERPROFILE%）：
 · models.json 不存在，或内容只有 []：把 .newapi-new.json 复制为 models.json，这个目录就做完了。
 · 否则先把 models.json 按原字节复制为同目录 models.json.backup-<当前时间>，并核对备份与原文件一致；备份失败这个目录就什么都不改，记下「电脑上的配置文件没法备份，没有改动，请联系客服」。
-· 再用脚本合并。两个文件都可能是顶层数组或 {"models":[...]}（取里面的数组）。原文件不是合法 JSON 时，能明确修复的在副本上修复；修不了就保留备份，直接用 .newapi-new.json 换上 models.json。规则：下载文件的条目按原顺序放最前面；后面按原顺序接原文件的条目，但去掉 url 主机名为 {HOST} 的旧条目（那是本站以前写入的）；其他供应商的条目一个字段都不改。去掉后如果原文件里还有和下载文件同 id 的条目，这个目录什么都不改，记下「电脑上已有同名的其他模型，没有改动，请联系客服」。
+· 再用脚本合并。两个文件都可能是顶层数组或 {"models":[...]}（取里面的数组）。原文件不是合法 JSON 时，能明确修复的在副本上修复；修不了就保留备份，直接用 .newapi-new.json 换上 models.json。规则：下载文件的条目按原顺序放最前面；后面按原顺序接原文件的条目，但去掉 url 主机名为 {DEDUP_HOSTS} 的旧条目（那是本站以前写入的）；其他供应商的条目一个字段都不改。去掉后如果原文件里还有和下载文件同 id 的条目，这个目录什么都不改，记下「电脑上已有同名的其他模型，没有改动，请联系客服」。
 · 结果写成顶层数组，无 BOM 的 UTF-8，保留全部嵌套层级（reasoning、contextWindow 里的数组不能变成字符串）。先写同目录临时文件并核对：能解析、id 不重复、条目数等于下载条目数加保留的原条目数、前面的条目与 .newapi-new.json 逐字段一致、后面的条目与原文件对应条目逐字段一致；核对通过再替换 models.json，保留原文件权限，替换后读回再核对一遍；任何一步失败就恢复原文件，记下「电脑上的配置文件没法写入，没有改动，请联系客服」。脚本只输出条目数和核对结果，不输出文件内容。
 · 工具：macOS 用 osascript -l JavaScript，不要用 python3；有 node 命令时 macOS 和 Windows 都可以用 node；Windows 没有 node 时用 PowerShell，ConvertTo-Json 必须带 -Depth 20，不要用 Set-Content、Out-File 或 >。
 
@@ -76,10 +77,28 @@ PowerShell（Windows）：$w = ""; $h = (Get-ItemProperty 'HKLM:\SOFTWARE\Micros
 const clientLinkClaudeInstructions = `已安装 CC Switch：从下载 JSON 在本地拼出 ccswitch://v1/import 导入链接，每个参数值都做 URL 编码，再用系统命令打开（macOS：open；Windows PowerShell：Start-Process；Linux：xdg-open）。参数：resource=provider，app=claude，name={HOST} Claude，endpoint=base_url（不要加 /v1），apiKey=api_key，model=default_model，opusModel=opus_model，sonnetModel=sonnet_model，haikuModel=haiku_model，homepage={BASE}，enabled=false。请用户核对名称、地址和型号后自己点「导入」，是否立即切换也由用户决定。不要把含 Key 的链接打印出来。
 没有 CC Switch：合并当前用户主目录下 .claude/settings.json。env 里写 ANTHROPIC_BASE_URL=base_url（不要加 /v1）、ANTHROPIC_AUTH_TOKEN=api_key、ANTHROPIC_MODEL=default_model、ANTHROPIC_DEFAULT_OPUS_MODEL=opus_model、ANTHROPIC_DEFAULT_SONNET_MODEL=sonnet_model、ANTHROPIC_DEFAULT_HAIKU_MODEL=haiku_model；删掉 env 里冲突的旧 ANTHROPIC_API_KEY。不要新增 modelPicker，models 只作为用户选模型的参考。`
 
+// CUSTOM(brand): align Codex provider key with bozzii
 const clientLinkCodexInstructions = `已安装 CC Switch：从下载 JSON 在本地拼出 ccswitch://v1/import 导入链接，每个参数值都做 URL 编码，再用系统命令打开（macOS：open；Windows PowerShell：Start-Process；Linux：xdg-open）。参数：resource=provider，app=codex，name={HOST} Codex，endpoint=base_url，apiKey=api_key，model=default_model，homepage={BASE}，enabled=false。请用户核对名称、地址和型号后自己点「导入」，是否立即切换也由用户决定。不要把含 Key 的链接打印出来。
-没有 CC Switch：合并当前用户主目录下 .codex/config.toml。顶层写 model_provider="newapi"、model=default_model；表 [model_providers.newapi] 写 name="{HOST}"、base_url=base_url、wire_api="responses"、experimental_bearer_token=api_key。不要把表名写成 openai，不要覆盖用户原有的其他供应商、模型或思考档位。`
+没有 CC Switch：合并当前用户主目录下 .codex/config.toml。顶层写 model_provider="bozzii"、model=default_model；表 [model_providers.bozzii] 写 name="{HOST}"、base_url=base_url、wire_api="responses"、experimental_bearer_token=api_key。不要把表名写成 openai，不要覆盖用户原有的其他供应商、模型或思考档位。`
 
 var clientLinkCodePattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+
+// CUSTOM(brand): extract normalized hostname for client_link deduplication.
+func clientLinkHost(raw string) string {
+	if u, err := url.Parse(raw); err == nil && u.Host != "" {
+		return u.Hostname()
+	}
+	return raw
+}
+
+// CUSTOM(brand): include both API gateway host and console host in WorkBuddy dedup instructions.
+func clientLinkDedupHosts(webHost string) string {
+	apiHost := clientLinkHost(ClientLinkAPIBase())
+	if apiHost != "" && !strings.EqualFold(apiHost, webHost) {
+		return apiHost + " 或 " + webHost
+	}
+	return webHost
+}
 
 // ClientLinkGuide renders the plain-text steps an AI client reads. It never contains a key.
 // The code is pasted into text an AI will obey, so anything but a plain code is rejected.
@@ -102,14 +121,12 @@ func ClientLinkGuide(target, base, code string) (string, error) {
 	if !clientLinkCodePattern.MatchString(code) {
 		return "", ErrClientLinkUnavailable
 	}
-	host := base
-	if u, err := url.Parse(base); err == nil && u.Host != "" {
-		host = u.Hostname()
-	}
+	host := clientLinkHost(base)
+	dedupHosts := clientLinkDedupHosts(host) // CUSTOM(brand)
 	instructions = strings.NewReplacer("{HOST}", host, "{BASE}", base).Replace(instructions)
 	return strings.NewReplacer(
 		"{PROBE}", clientLinkDeviceProbe, "{HEADER}", clientLinkDeviceHeader,
-		"{BASE}", base, "{CODE}", code, "{HOST}", host,
+		"{BASE}", base, "{CODE}", code, "{HOST}", host, "{DEDUP_HOSTS}", dedupHosts, // CUSTOM(brand)
 		"{PRODUCT}", product, "{FILE}", file, "{TARGET}", target,
 		"{CONFIG_INSTRUCTIONS}", instructions,
 	).Replace(text), nil

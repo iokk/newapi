@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/console_setting" // CUSTOM(brand)
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
@@ -28,16 +29,19 @@ func TestClientLinkEndpoints(t *testing.T) {
 	require.NoError(t, db.AutoMigrate(&model.User{}, &model.Token{}, &model.Log{}))
 	prevDB, prevLog, prevRedis := model.DB, model.LOG_DB, common.RedisEnabled
 	prevSetting, prevAddr := *operation_setting.GetClientLinkSetting(), system_setting.ServerAddress
+	prevConsole := *console_setting.GetConsoleSetting() // CUSTOM(brand)
 	model.DB, model.LOG_DB, common.RedisEnabled = db, db, false
 	t.Cleanup(func() {
 		model.DB, model.LOG_DB, common.RedisEnabled = prevDB, prevLog, prevRedis
 		*operation_setting.GetClientLinkSetting() = prevSetting
+		*console_setting.GetConsoleSetting() = prevConsole
 		system_setting.ServerAddress = prevAddr
 	})
 	*operation_setting.GetClientLinkSetting() = operation_setting.ClientLinkSetting{
 		Enabled: true, AnonymousDailyLimit: 10, WorkBuddyModels: `[{"id":"m1","name":"AG","vendor":"x"},{"id":"claude-sonnet-5-5"},{"id":"gpt-6.1-sol"}]`,
 	}
 	system_setting.ServerAddress = "https://api.example.com"
+	*console_setting.GetConsoleSetting() = console_setting.ConsoleSetting{ApiInfoEnabled: true}
 	owner := &model.User{Username: "owner", Password: "password-12345", DisplayName: "owner", Role: common.RoleCommonUser}
 	require.NoError(t, owner.Insert(0))
 	selected := &model.Token{UserId: owner.Id, Name: "laptop", Key: "selected-controller-key", Status: common.TokenStatusEnabled, ExpiredTime: -1}
@@ -122,4 +126,26 @@ func TestClientLinkEndpoints(t *testing.T) {
 	// Anonymous sharing stays off until the admin turns it on.
 	share := do("POST", "/api/client_link", `{"target":"workbuddy","share":true}`, nil)
 	assert.Contains(t, share.Body.String(), `"success":false`)
+
+	// CUSTOM(brand): when ApiInfo configures a dedicated API gateway host, downloads use it while guide/landing URLs stay on ServerAddress.
+	system_setting.ServerAddress = "https://ai.example.com"
+	console_setting.GetConsoleSetting().ApiInfoEnabled = true
+	console_setting.GetConsoleSetting().ApiInfo = `[{"url":"https://api.example.com/v1"}]`
+	splitLink := do("POST", "/api/client_link", `{"target":"codex"}`, nil)
+	require.Equal(t, http.StatusOK, splitLink.Code)
+	require.NoError(t, common.Unmarshal(splitLink.Body.Bytes(), &link))
+	assert.Equal(t, "https://ai.example.com/c/"+link.Data.Code+"?t=codex", link.Data.GuideURL)
+	assert.Equal(t, "https://ai.example.com/s/"+link.Data.Code+"?t=codex", link.Data.LandingURL)
+
+	splitCodex := do("GET", "/api/client_link/download?target=codex", "", nil)
+	require.Equal(t, http.StatusOK, splitCodex.Code)
+	assert.Contains(t, splitCodex.Body.String(), `"base_url":"https://api.example.com/v1"`)
+
+	splitClaude := do("GET", "/api/client_link/download?target=claude", "", nil)
+	require.Equal(t, http.StatusOK, splitClaude.Code)
+	assert.Contains(t, splitClaude.Body.String(), `"base_url":"https://api.example.com"`)
+
+	splitWb := do("GET", "/api/client_link/download?target=workbuddy", "", nil)
+	require.Equal(t, http.StatusOK, splitWb.Code)
+	assert.Contains(t, splitWb.Body.String(), `"url":"https://api.example.com/v1/chat/completions"`)
 }

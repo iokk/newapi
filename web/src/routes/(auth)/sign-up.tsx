@@ -17,23 +17,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { z } from 'zod'
 
+import { brandSignUpSearchSchema } from '@/branding/search-schemas' // CUSTOM(brand): scalar-safe resilient search params
 import { sanitizeAuthRedirect } from '@/features/auth/lib/auth-redirect'
 import { saveAffiliateCode } from '@/features/auth/lib/storage'
 import { SignUp } from '@/features/auth/sign-up'
 import { resolveAuthentication } from '@/lib/auth-session'
 import { useAuthStore } from '@/stores/auth-store'
 
-// CUSTOM(brand): preserve redirect & aff query params and resolve existing session on /sign-up
-const searchSchema = z.object({
-  redirect: z.string().optional(),
-  aff: z.string().optional(),
-})
-
 export const Route = createFileRoute('/(auth)/sign-up')({
   component: SignUp,
-  validateSearch: searchSchema,
+  validateSearch: brandSignUpSearchSchema, // CUSTOM(brand)
   beforeLoad: async ({ search }) => {
     if (search?.aff) {
       saveAffiliateCode(search.aff)

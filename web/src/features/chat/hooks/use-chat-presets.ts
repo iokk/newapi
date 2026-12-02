@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useMemo } from 'react'
 
+import { resolveBrandApiBaseUrl } from '@/branding/api-base' // CUSTOM(brand): align chat preset endpoints with API gateway base
 import type { SystemStatus } from '@/features/auth/types'
 import { useStatus } from '@/hooks/use-status'
 
@@ -40,21 +41,7 @@ function getStoredStatusChats(): RawChatConfig {
 }
 
 function extractServerAddress(status: SystemStatus | null) {
-  const fromStatus =
-    (status?.server_address as string | undefined) ??
-    (status?.serverAddress as string | undefined) ??
-    status?.data?.server_address ??
-    (status?.data as Record<string, unknown> | undefined)?.serverAddress
-
-  if (fromStatus && typeof fromStatus === 'string') {
-    return fromStatus
-  }
-
-  if (typeof window !== 'undefined') {
-    return window.location.origin
-  }
-
-  return ''
+  return resolveBrandApiBaseUrl(status) // CUSTOM(brand)
 }
 
 function extractChats(status: SystemStatus | null): RawChatConfig {

@@ -177,14 +177,16 @@ export function BrandSubscriptionTierList({
           const resetLabel = formatResetPeriod(plan, t)
 
           const footnoteParts: string[] = []
-          if (limit > 0) footnoteParts.push(`限购 ${limit} 次`)
+          if (limit > 0) {
+            footnoteParts.push(t('Limit {{count}} per user', { count: limit }))
+          }
           if (resetLabel !== t('No Reset')) {
             footnoteParts.push(`${t('Quota Reset')}: ${resetLabel}`)
           }
           if (plan.upgrade_group && SHOW_PRICING_GROUPS) {
             footnoteParts.push(plan.upgrade_group)
           } else {
-            footnoteParts.push('个人共享通道')
+            footnoteParts.push(t('Shared personal channel'))
           }
 
           let bonusPill = null
@@ -192,13 +194,13 @@ export function BrandSubscriptionTierList({
             bonusPill = (
               <span className='inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300'>
                 <Sparkles className='size-3' aria-hidden='true' />
-                首单 +{bonusPct}%
+                {t('First Order +{{percent}}%', { percent: bonusPct })}
               </span>
             )
           } else if (bonusPct) {
             bonusPill = (
               <span className='shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400'>
-                加赠 {bonusPct}%
+                {t('Bonus +{{percent}}%', { percent: bonusPct })}
               </span>
             )
           }
@@ -249,7 +251,9 @@ export function BrandSubscriptionTierList({
 
                 {/* Granted Quota Strip */}
                 <div className='bg-muted/45 mt-3.5 flex items-baseline justify-between rounded-lg px-3 py-2 text-xs'>
-                  <span className='text-muted-foreground'>到账额度</span>
+                  <span className='text-muted-foreground'>
+                    {t('Granted Quota')}
+                  </span>
                   <span className='text-foreground font-mono text-sm font-semibold tabular-nums'>
                     {formattedQuota}
                   </span>
@@ -287,7 +291,7 @@ export function BrandSubscriptionTierList({
                         className='h-9 w-full text-xs'
                         disabled
                       >
-                        已购 ({count}/{limit})
+                        {t('Purchased ({{count}}/{{limit}})', { count, limit })}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>
@@ -322,13 +326,15 @@ export function BrandSubscriptionTierList({
           />
           <div className='min-w-0 text-xs leading-relaxed'>
             <span className='text-foreground font-semibold'>
-              Enterprise · 企业开发者与高 SLA 专线
+              {t('Enterprise · Dedicated High-SLA Plans')}
             </span>
             <span className='text-muted-foreground mx-2 hidden sm:inline'>
               |
             </span>
             <span className='text-muted-foreground block sm:inline'>
-              独立纯净官转高可用通道 · 无个人限购 · 1 年有效 · 支持对公付款与专票
+              {t(
+                'Dedicated official-route high-availability channel · No personal limit · 1-year validity · Corporate transfer & VAT invoice'
+              )}
             </span>
           </div>
         </div>
@@ -340,7 +346,7 @@ export function BrandSubscriptionTierList({
             'h-8 shrink-0 gap-1 px-3 text-xs'
           )}
         >
-          <span>联系大客户商务</span>
+          <span>{t('Contact Enterprise Sales')}</span>
           <ArrowUpRight className='size-3.5' aria-hidden='true' />
         </a>
       </div>

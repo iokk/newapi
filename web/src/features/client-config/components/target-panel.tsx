@@ -21,6 +21,8 @@ import { Download, Link2, RefreshCw, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BrandManualConfigCard } from '@/branding/client-config' // CUSTOM(brand): F3 inline manual snippets
+import { getBrandDownloadMeta } from '@/branding/client-config-helpers' // CUSTOM(brand): F2 download clarity
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import {
@@ -54,6 +56,7 @@ export function TargetPanel(props: TargetPanelProps) {
   const [prompt, setPrompt] = useState('')
   const [shareUrl, setShareUrl] = useState('')
   const product = CLIENT_PRODUCTS[props.target]
+  const downloadMeta = getBrandDownloadMeta(props.target, t) // CUSTOM(brand): target-specific download clarity
 
   const promptMutation = useMutation({
     mutationFn: () => createClientLink(props.target, false, props.tokenId),
@@ -182,11 +185,7 @@ export function TargetPanel(props: TargetPanelProps) {
       <Card>
         <CardHeader>
           <CardTitle>{t('Download config file')}</CardTitle>
-          <CardDescription>
-            {t(
-              'Use this only if the prompt does not work. You will have to put the file in place yourself.'
-            )}
-          </CardDescription>
+          <CardDescription>{downloadMeta.description}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button
@@ -199,6 +198,9 @@ export function TargetPanel(props: TargetPanelProps) {
           </Button>
         </CardContent>
       </Card>
+
+      {/* CUSTOM(brand): collapsible inline manual configuration snippet */}
+      <BrandManualConfigCard target={props.target} tokenId={props.tokenId} />
     </div>
   )
 }

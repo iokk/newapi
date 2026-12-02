@@ -267,7 +267,9 @@ export function SubscriptionPlansCard({
               {t('Subscription Plans')}
             </h2>
             <p className='text-muted-foreground text-xs leading-relaxed'>
-              个人开发者 30 天体验与开发套餐，超额自动无缝衔接钱包余额。
+              {t(
+                '30-day starter and developer plans for individual developers, seamlessly overflowing to wallet balance.'
+              )}
             </p>
           </div>
           {!hasAny && (

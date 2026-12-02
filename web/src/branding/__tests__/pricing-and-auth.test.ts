@@ -16,9 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { render, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BrandTelemetryBanner } from '@/branding/brand-telemetry-banner'
 import {
   filterVisibleGroups,
   formatBrandUsdPrice,
@@ -26,6 +29,13 @@ import {
   parseImageFloorBillingExpr,
   parseVideoResolutionBillingExpr,
 } from '@/branding/pricing-telemetry'
+import {
+  brandPricingSearchSchema,
+  brandSignInSearchSchema,
+  brandSignUpSearchSchema,
+  optionalSearchBoolean,
+  optionalSearchNumber,
+} from '@/branding/search-schemas'
 import { loginMethodLabel } from '@/features/security/components/login-session-utils'
 import { resolveLegacyRoute } from '@/lib/legacy-route'
 import {
@@ -159,5 +169,86 @@ describe('brand pricing & auth helpers', () => {
     )
     expect(loginMethodLabel('oauth:oidc', t, '')).toBe('OAuth · OIDC')
     expect(loginMethodLabel('oauth:oidc', t)).toBe('OAuth · OIDC')
+  })
+
+  it('hardens sign-in, sign-up, pricing, wallet, and usage-log search schemas against scalar/invalid params (F11)', () => {
+    expect(
+      brandSignInSearchSchema.parse({
+        legacy: 1,
+        aff: 1234,
+        redirect: 42,
+      })
+    ).toEqual({
+      legacy: '1',
+      aff: '1234',
+      redirect: '42',
+    })
+    expect(
+      brandSignInSearchSchema.parse({
+        legacy: true,
+        aff: null,
+        redirect: { bad: 1 },
+      })
+    ).toEqual({
+      legacy: 'true',
+      aff: undefined,
+      redirect: undefined,
+    })
+    expect(
+      brandSignUpSearchSchema.parse({
+        aff: 999,
+        redirect: ['bad'],
+      })
+    ).toEqual({
+      aff: '999',
+      redirect: undefined,
+    })
+    expect(
+      brandPricingSearchSchema.parse({
+        search: 404,
+        tag: 4,
+        tokenUnit: 'invalid',
+        view: 123,
+        rechargePrice: 'not-a-bool',
+      })
+    ).toEqual({
+      search: '404',
+      tag: '4',
+      tokenUnit: undefined,
+      view: undefined,
+      rechargePrice: undefined,
+    })
+    expect(optionalSearchBoolean.parse('bad')).toBeUndefined()
+    expect(optionalSearchNumber.parse('bad')).toBeUndefined()
+  })
+
+  it('renders BrandTelemetryBanner without postponed status.bozzii.com link (F4)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          generated_at: '2026-12-02T00:00:00Z',
+          window_days: 7,
+          models: {
+            'claude-opus-5-5': {
+              model: 'claude-opus-5-5',
+              ok_requests: 1200,
+              success_rate_pct: 99.8,
+              p50_latency_s: 3.2,
+              cache_hit_rate_pct: 84.5,
+              canary: { passed: true, integrity_ratio: 1.0 },
+            },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+
+    render(createElement(BrandTelemetryBanner, { modelName: 'claude-opus-5-5' }))
+    expect(
+      await screen.findByText('7-Day Real Production Telemetry')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Live Status Page/i })).toBeNull()
+    expect(document.body.innerHTML).not.toContain('status.bozzii.com')
+    vi.restoreAllMocks()
   })
 })

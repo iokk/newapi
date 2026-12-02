@@ -432,10 +432,12 @@ export function UsersMutateDrawer({
                     <FormItem className='flex items-center justify-between rounded-md border p-3'>
                       <div className='space-y-0.5 pr-3'>
                         <FormLabel className='text-sm'>
-                          隐藏充值界面（禁止自助充值）
+                          {t('Hide wallet UI (disable self-service top-up)')}
                         </FormLabel>
                         <FormDescription className='text-xs'>
-                          开启后隐藏该用户的钱包/充值入口，并禁止自助充值与订阅购买，保留余额展示。
+                          {t(
+                            'Hides wallet/top-up entries for this user and blocks self-service top-up & subscription purchases while keeping balance display.'
+                          )}
                         </FormDescription>
                       </div>
                       <FormControl>

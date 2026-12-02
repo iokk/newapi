@@ -21,6 +21,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BundledLanguage } from 'shiki/bundle/web'
 
+import { resolveBrandApiBaseUrl } from '@/branding/api-base' // CUSTOM(brand): use API gateway URL in model API code samples
 import {
   CodeBlock,
   CodeBlockCopyButton,
@@ -438,18 +439,7 @@ function CodeSamplesSection(props: {
   const { t } = useTranslation()
   const { status } = useStatus()
 
-  const baseUrl = useMemo(() => {
-    const candidate =
-      (status as Record<string, unknown> | null)?.server_address ??
-      (status as Record<string, unknown> | null)?.serverAddress ??
-      (status?.data as Record<string, unknown> | undefined)?.server_address ??
-      (status?.data as Record<string, unknown> | undefined)?.serverAddress
-    if (candidate && typeof candidate === 'string') {
-      return candidate.replace(/\/$/, '')
-    }
-    if (typeof window !== 'undefined') return window.location.origin
-    return 'https://api.example.com'
-  }, [status])
+  const baseUrl = useMemo(() => resolveBrandApiBaseUrl(status), [status]) // CUSTOM(brand): align code sample endpoint with API gateway base
 
   const endpoints = useMemo(() => {
     const types = props.model.supported_endpoint_types || []

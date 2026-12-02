@@ -309,7 +309,7 @@ export function Wallet(props: WalletProps) {
                     className='h-8 text-xs'
                     onClick={() => scrollToWalletSection('wallet-add-funds')}
                   >
-                    按量充值
+                    {t('Pay-as-you-go Top Up')}
                   </Button>
                   <Button
                     variant='ghost'

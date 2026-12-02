@@ -90,21 +90,21 @@ function maskKeyForPreview(rawKey?: string): string {
 
 const HEALTH_META: Record<
   AccountHealthState,
-  { dotClass: string; label: string; textClass: string }
+  { dotClass: string; labelKey: string; textClass: string }
 > = {
   healthy: {
     dotClass: 'bg-emerald-500',
-    label: '额度充足',
+    labelKey: 'Sufficient balance',
     textClass: 'text-emerald-700 dark:text-emerald-400',
   },
   low: {
     dotClass: 'bg-amber-500',
-    label: '余额偏低',
+    labelKey: 'Low balance',
     textClass: 'text-amber-700 dark:text-amber-400',
   },
   depleted: {
     dotClass: 'bg-destructive',
-    label: '余额已耗尽',
+    labelKey: 'Balance depleted',
     textClass: 'text-destructive',
   },
 }
@@ -345,38 +345,44 @@ export function BrandOverviewDashboard() {
   const onboardingSteps = [
     {
       index: 1,
-      title: '创建 API 密钥',
-      description: '为应用或本地工具生成独立访问凭证',
+      title: t('Create API Key'),
+      description: t(
+        'Generate isolated access credentials for your apps or local tools'
+      ),
       completed: keys.length > 0,
       to: '/keys' as const,
-      cta: keys.length > 0 ? '管理密钥' : '去创建',
+      cta: keys.length > 0 ? t('Manage Keys') : t('Create'),
     },
     {
       index: 2,
-      title: isWalletVisible ? '开通体验包或充值' : '获取测试额度',
+      title: isWalletVisible
+        ? t('Activate Starter Plan or Top Up')
+        : t('Request Trial Credits'),
       description: isWalletVisible
-        ? '首单 ¥19.9 得 ¥26（加赠 30%），或按量充值'
-        : '联系专属团队领取试用额度或办理企业对公',
+        ? t('First order ¥19.9 gets ¥26 (+30% bonus), or top up as needed')
+        : t('Contact our team for trial credits or corporate billing'),
       completed: walletQuota > 0 || subSummary.activeCount > 0,
       to: (isWalletVisible ? '/wallet' : '/contact') as '/wallet' | '/contact',
-      cta: isWalletVisible ? '去钱包' : '联系客服',
+      cta: isWalletVisible ? t('Go to Wallet') : t('Contact Support'),
     },
     {
       index: 3,
-      title: '一键配置客户端或发起调用',
-      description: '自动生成 WorkBuddy、Claude Code、Codex 配置',
+      title: t('1-Click Client Setup or Make a Request'),
+      description: t(
+        'Automatically generate configs for WorkBuddy, Claude Code, and Codex'
+      ),
       completed: totalRequests > 0,
       to: '/client-config' as const,
-      cta: '去配置',
+      cta: t('Configure'),
     },
   ]
   const completedSteps = onboardingSteps.filter((s) => s.completed).length
   const activeHoveredDay =
     hoveredDayIndex !== null ? trendPoints[hoveredDayIndex] : null
 
-  let pingLabel: ReactNode = '测速'
+  let pingLabel: ReactNode = t('Ping')
   if (pingStatus.testing) {
-    pingLabel = '测速中…'
+    pingLabel = t('Pinging…')
   } else if (pingStatus.latency !== null) {
     pingLabel = (
       <span
@@ -389,7 +395,7 @@ export function BrandOverviewDashboard() {
       </span>
     )
   } else if (pingStatus.error) {
-    pingLabel = '不可达'
+    pingLabel = t('Unreachable')
   }
 
   return (
@@ -403,7 +409,7 @@ export function BrandOverviewDashboard() {
           onClick={() => setManualSetupGuide(!showSetupGuide)}
         >
           <Terminal className='size-3.5' aria-hidden='true' />
-          {showSetupGuide ? '收起接入引导' : '接入引导'}
+          {showSetupGuide ? t('Hide setup guide') : t('Setup guide')}
         </Button>
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
@@ -432,7 +438,7 @@ export function BrandOverviewDashboard() {
                   {getPreviewText(latestAnnouncement.content)}
                 </span>
                 <span className='text-muted-foreground hidden shrink-0 sm:inline'>
-                  查看详情
+                  {t('View details')}
                 </span>
               </button>
               <div className='flex shrink-0 items-center gap-2'>
@@ -441,12 +447,12 @@ export function BrandOverviewDashboard() {
                   search={{ tab: 'announcements' } as never}
                   className='text-muted-foreground hover:text-foreground hidden text-[11px] transition-colors md:inline'
                 >
-                  全部公告
+                  {t('All announcements')}
                 </Link>
                 <button
                   type='button'
                   onClick={handleDismissAnnouncement}
-                  aria-label='关闭公告提示'
+                  aria-label={t('Dismiss announcement')}
                   className='text-muted-foreground hover:text-foreground rounded-sm p-0.5 transition-colors'
                 >
                   <X className='size-3.5' aria-hidden='true' />
@@ -462,7 +468,7 @@ export function BrandOverviewDashboard() {
                 <div className='flex items-center justify-between gap-2'>
                   <div className='flex items-center gap-2'>
                     <h2 className='text-foreground text-sm font-semibold'>
-                      快速接入
+                      {t('Quickstart')}
                     </h2>
                     <span className='bg-muted text-muted-foreground rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums'>
                       {completedSteps}/3
@@ -473,7 +479,7 @@ export function BrandOverviewDashboard() {
                     onClick={() => setManualSetupGuide(false)}
                     className='text-muted-foreground hover:text-foreground text-xs transition-colors'
                   >
-                    隐藏
+                    {t('Hide')}
                   </button>
                 </div>
                 <ol className='divide-y rounded-lg border'>
@@ -520,7 +526,7 @@ export function BrandOverviewDashboard() {
               <div className='flex flex-col justify-between gap-3'>
                 <div className='flex items-center justify-between gap-2'>
                   <div className='text-muted-foreground text-xs'>
-                    首个请求示例 ·{' '}
+                    {t('First request example')} ·{' '}
                     <span className='text-foreground font-mono'>
                       {exampleModel}
                     </span>
@@ -533,7 +539,7 @@ export function BrandOverviewDashboard() {
                     disabled={copyingCurl}
                   >
                     <Copy className='size-3' aria-hidden='true' />
-                    复制命令
+                    {t('Copy command')}
                   </Button>
                 </div>
                 <pre className='bg-muted/40 text-foreground flex-1 overflow-x-auto rounded-lg border p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all'>
@@ -550,7 +556,7 @@ export function BrandOverviewDashboard() {
               <div className='space-y-3'>
                 <div className='flex items-center justify-between gap-2'>
                   <span className='text-muted-foreground text-xs font-medium'>
-                    可用额度
+                    {t('Available Balance')}
                   </span>
                   <span
                     className={cn(
@@ -564,7 +570,7 @@ export function BrandOverviewDashboard() {
                         healthMeta.dotClass
                       )}
                     />
-                    {healthMeta.label}
+                    {t(healthMeta.labelKey)}
                   </span>
                 </div>
 
@@ -585,19 +591,31 @@ export function BrandOverviewDashboard() {
                     <Progress value={subSummary.usagePercent} className='h-1.5' />
                     <div className='text-muted-foreground flex justify-between text-[11px] tabular-nums'>
                       <span>
-                        套餐剩 {formatQuota(subSummary.remainQuota)}
                         {subSummary.minRemainDays !== null
-                          ? `（${subSummary.minRemainDays} 天）`
-                          : ''}
+                          ? t('Plan remaining {{quota}} ({{days}}d)', {
+                              quota: formatQuota(subSummary.remainQuota),
+                              days: subSummary.minRemainDays,
+                            })
+                          : t('Plan remaining {{quota}}', {
+                              quota: formatQuota(subSummary.remainQuota),
+                            })}
                       </span>
-                      <span>钱包 {formatQuota(walletQuota)}</span>
+                      <span>
+                        {t('Wallet {{quota}}', {
+                          quota: formatQuota(walletQuota),
+                        })}
+                      </span>
                     </div>
                   </div>
                 ) : (
                   <div className='text-muted-foreground text-xs tabular-nums'>
-                    钱包余额 {formatQuota(walletQuota)}
+                    {t('Wallet balance {{quota}}', {
+                      quota: formatQuota(walletQuota),
+                    })}
                     {subSummary.activeCount > 0
-                      ? ` · ${subSummary.activeCount} 个订阅生效`
+                      ? ` · ${t('{{count}} active subscription(s)', {
+                          count: subSummary.activeCount,
+                        })}`
                       : ''}
                   </div>
                 )}
@@ -606,7 +624,7 @@ export function BrandOverviewDashboard() {
               <div className='border-border/70 grid grid-cols-3 gap-3 border-t pt-4'>
                 <div className='min-w-0'>
                   <div className='text-muted-foreground truncate text-[11px]'>
-                    今日消耗
+                    {t('Today Usage')}
                   </div>
                   <div className='text-foreground mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
                     {formatQuota(recent24hUsage)}
@@ -614,7 +632,7 @@ export function BrandOverviewDashboard() {
                 </div>
                 <div className='min-w-0'>
                   <div className='text-muted-foreground truncate text-[11px]'>
-                    累计消耗
+                    {t('Total Usage')}
                   </div>
                   <div className='text-foreground mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
                     {formatQuota(totalUsedQuota)}
@@ -622,7 +640,7 @@ export function BrandOverviewDashboard() {
                 </div>
                 <div className='min-w-0'>
                   <div className='text-muted-foreground truncate text-[11px]'>
-                    总请求数
+                    {t('Total Requests')}
                   </div>
                   <div className='text-foreground mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
                     {formatNumber(totalRequests)}
@@ -639,7 +657,9 @@ export function BrandOverviewDashboard() {
                   )}
                 >
                   <Wallet className='size-3.5' aria-hidden='true' />
-                  {isWalletVisible ? '充值 / 套餐' : '联系商务充值'}
+                  {isWalletVisible
+                    ? t('Top Up / Plans')
+                    : t('Contact Sales to Top Up')}
                 </Link>
                 <Link
                   to='/keys'
@@ -649,7 +669,7 @@ export function BrandOverviewDashboard() {
                   )}
                 >
                   <KeyRound className='size-3.5' aria-hidden='true' />
-                  管理密钥
+                  {t('Manage Keys')}
                   <span className='text-muted-foreground font-mono tabular-nums'>
                     ({activeKeyCount})
                   </span>
@@ -662,12 +682,19 @@ export function BrandOverviewDashboard() {
               <div className='flex flex-wrap items-baseline justify-between gap-2'>
                 <div className='space-y-1'>
                   <h2 className='text-foreground text-sm font-semibold'>
-                    近 7 日消耗趋势
+                    {t('7-Day Usage Trend')}
                   </h2>
                   <p className='text-muted-foreground font-mono text-xs tabular-nums'>
                     {activeHoveredDay
-                      ? `${activeHoveredDay.label}  消耗 ${formatQuota(activeHoveredDay.quota)}  (${formatNumber(activeHoveredDay.requests)} 次请求)`
-                      : `近 7 日合计 ${formatQuota(sevenDayQuotaTotal)}  (${formatNumber(sevenDayRequestTotal)} 次请求)`}
+                      ? t('{{date}} Usage {{quota}} ({{count}} requests)', {
+                          date: activeHoveredDay.label,
+                          quota: formatQuota(activeHoveredDay.quota),
+                          count: formatNumber(activeHoveredDay.requests),
+                        })
+                      : t('7-Day Total {{quota}} ({{count}} requests)', {
+                          quota: formatQuota(sevenDayQuotaTotal),
+                          count: formatNumber(sevenDayRequestTotal),
+                        })}
                   </p>
                 </div>
                 <Link
@@ -675,7 +702,7 @@ export function BrandOverviewDashboard() {
                   params={{ section: 'models' }}
                   className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
                 >
-                  详细看板
+                  {t('Detailed Analytics')}
                   <ArrowUpRight className='size-3.5' aria-hidden='true' />
                 </Link>
               </div>
@@ -704,7 +731,14 @@ export function BrandOverviewDashboard() {
                         onMouseLeave={() => setHoveredDayIndex(null)}
                         onFocus={() => setHoveredDayIndex(idx)}
                         onBlur={() => setHoveredDayIndex(null)}
-                        aria-label={`${pt.label}: ${formatQuota(pt.quota)}, ${pt.requests} 次请求`}
+                        aria-label={t(
+                          '{{date}}: {{quota}}, {{count}} requests',
+                          {
+                            date: pt.label,
+                            quota: formatQuota(pt.quota),
+                            count: pt.requests,
+                          }
+                        )}
                         className='group flex h-full flex-col items-center justify-end gap-2 outline-none'
                       >
                         <div className='flex w-full flex-1 items-end'>
@@ -744,7 +778,9 @@ export function BrandOverviewDashboard() {
                   className='size-1.5 rounded-full bg-emerald-500'
                   aria-hidden='true'
                 />
-                <span className='text-muted-foreground'>主接口</span>
+                <span className='text-muted-foreground'>
+                  {t('Primary API')}
+                </span>
               </span>
               <code className='bg-muted/50 text-foreground rounded px-2 py-0.5 font-mono text-xs'>
                 {baseUrl}
@@ -779,7 +815,7 @@ export function BrandOverviewDashboard() {
               to='/client-config'
               className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 font-medium transition-colors'
             >
-              一键配置客户端
+              {t('1-Click Client Setup')}
               <ChevronRight className='size-3.5' aria-hidden='true' />
             </Link>
           </div>
@@ -797,10 +833,12 @@ export function BrandOverviewDashboard() {
                     className='text-muted-foreground size-3.5'
                     aria-hidden='true'
                   />
-                  运维健康监控（管理员）
+                  {t('Ops Health Monitoring (Admin)')}
                 </span>
                 <span className='text-muted-foreground inline-flex items-center gap-1'>
-                  {adminHealthOpen ? '收起' : '展开查看 24h 成功率与延迟'}
+                  {adminHealthOpen
+                    ? t('Collapse')
+                    : t('Expand to view 24h success rate & latency')}
                   <ChevronDown
                     className={cn(
                       'size-3.5 transition-transform',

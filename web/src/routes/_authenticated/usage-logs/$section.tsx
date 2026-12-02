@@ -45,8 +45,8 @@ const usageLogsSearchSchema = z.object({
   username: z.string().optional().catch(''),
   requestId: z.string().optional().catch(''),
   upstreamRequestId: z.string().optional().catch(''),
-  startTime: z.number().optional(),
-  endTime: z.number().optional(),
+  startTime: z.number().optional().catch(undefined), // CUSTOM(brand): tolerate invalid startTime param
+  endTime: z.number().optional().catch(undefined), // CUSTOM(brand): tolerate invalid endTime param
 })
 
 export const Route = createFileRoute('/_authenticated/usage-logs/$section')({
