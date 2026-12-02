@@ -20,6 +20,7 @@ import { Link } from '@tanstack/react-router'
 import { Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { filterConsoleTopNavLinks } from '@/branding/user-shell' // CUSTOM(brand)
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -124,7 +125,10 @@ export function AppHeader({
 }: AppHeaderProps) {
   // Prioritize dynamically generated links from backend
   const dynamicLinks = useTopNavLinks()
-  const links = dynamicLinks.length > 0 ? dynamicLinks : navLinks
+  // CUSTOM(brand): declutter authenticated console top bar (keep Pricing, Docs, XSEEK Agent)
+  const links = filterConsoleTopNavLinks(
+    dynamicLinks.length > 0 ? dynamicLinks : navLinks
+  )
 
   // Notifications hook
   const notifications = useNotifications()

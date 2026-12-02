@@ -11,18 +11,35 @@
  * preset in the config drawer still gets that preset — brand colours are the
  * baseline, not a lock.
  *
- * Colours match https://ai.bozzii.com static pages (#245ad6 / #111c2c).
+ * Aesthetic direction: OpenRouter / Linear minimalist restraint × Bozzii blue (#245ad6).
  */
 
 :root {
+  --background: #ffffff;
+  --foreground: #111827;
+  --card: #ffffff;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
   --primary: #245ad6;
   --primary-foreground: #ffffff;
+  --secondary: #f3f6fb;
+  --secondary-foreground: #1d4ed8;
+  --muted: #f8fafc;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --border: #e6eaf0;
+  --input: #e2e8f0;
   --ring: #245ad6;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #334155;
   --sidebar-primary: #245ad6;
   --sidebar-primary-foreground: #ffffff;
-  --secondary-foreground: #245ad6;
-  --foreground: #182b49;
-  /* The public site uses 5px corners; 0.5rem keeps data tables readable. */
+  --sidebar-accent: #eef4ff;
+  --sidebar-accent-foreground: #1d4ed8;
+  --sidebar-border: #eceff4;
+  --sidebar-ring: #245ad6;
   --radius: 0.5rem;
   --font-ui-sans:
     'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui,
@@ -30,12 +47,35 @@
 }
 
 .dark {
-  --background: #111c2c;
+  --background: #0a0e17;
   --foreground: #edf2fc;
-  --primary: #aac4ff;
-  --primary-foreground: #111c2c;
-  --ring: #aac4ff;
-  --sidebar-primary: #aac4ff;
-  --sidebar-primary-foreground: #111c2c;
-  --secondary-foreground: #aac4ff;
+  --card: #0f1623;
+  --card-foreground: #edf2fc;
+  --popover: #0f1623;
+  --popover-foreground: #edf2fc;
+  --primary: #60a5fa;
+  --primary-foreground: #0a0e17;
+  --secondary: #162032;
+  --secondary-foreground: #93c5fd;
+  --muted: #131b2b;
+  --muted-foreground: #94a3b8;
+  --accent: #182234;
+  --accent-foreground: #f1f5f9;
+  --border: #1e293b;
+  --input: #233044;
+  --ring: #60a5fa;
+  --sidebar: #0d131f;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #60a5fa;
+  --sidebar-primary-foreground: #0a0e17;
+  --sidebar-accent: rgba(96, 165, 250, 0.14);
+  --sidebar-accent-foreground: #93c5fd;
+  --sidebar-border: #1a2436;
+  --sidebar-ring: #60a5fa;
+}
+
+/* OpenRouter-style restrained tabular numbers for tables & console metrics */
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
 }
