@@ -8039,6 +8039,16 @@
     "Latency: {{value}}s": "Latency: {{value}}s",
     "Charge: {{value}}": "Charge: {{value}}",
     "Category: {{title}} ({{code}})": "Category: {{title}} ({{code}})",
-    "Error summary: {{value}}": "Error summary: {{value}}"
+    "Error summary: {{value}}": "Error summary: {{value}}",
+    "Make your first request": "Make your first request",
+    "Create an API key and connect your client in one click. Your usage and spend will appear here automatically.": "Create an API key and connect your client in one click. Your usage and spend will appear here automatically.",
+    "Copy cURL example": "Copy cURL example",
+    "7-Day Total {{quota}}": "7-day total {{quota}}",
+    "Active API keys ready to use": "Active API keys ready to use",
+    "No active keys yet": "No active keys yet",
+    "No usage data in this time range": "No usage data in this time range",
+    "API & Client Quick Setup": "API & Client Quick Setup",
+    "Ready": "Ready",
+    "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.": "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs."
   }
 }

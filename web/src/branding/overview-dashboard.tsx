@@ -11,11 +11,11 @@ import { Link } from '@tanstack/react-router'
 import {
   Activity,
   ArrowUpRight,
-  Check,
   ChevronDown,
   ChevronRight,
   Copy,
   KeyRound,
+  Plug,
   Terminal,
   Wallet,
   X,
@@ -79,13 +79,6 @@ const EMPTY_KEYS: ApiKey[] = []
 function getSavedDismissedAnnouncementId(): string | null {
   if (typeof window === 'undefined') return null
   return window.localStorage.getItem(DISMISSED_ANNOUNCEMENT_KEY)
-}
-
-function maskKeyForPreview(rawKey?: string): string {
-  if (!rawKey) return 'sk-...'
-  const full = rawKey.startsWith('sk-') ? rawKey : `sk-${rawKey}`
-  if (full.length <= 14) return full
-  return `${full.slice(0, 7)}...${full.slice(-4)}`
 }
 
 const HEALTH_META: Record<
@@ -274,16 +267,6 @@ export function BrandOverviewDashboard() {
     [modelsQuery.data]
   )
 
-  const curlDisplay = useMemo(
-    () =>
-      buildOverviewCurlSnippet({
-        baseUrl,
-        apiKey: maskKeyForPreview(preferredKey?.key),
-        model: exampleModel,
-      }),
-    [baseUrl, preferredKey?.key, exampleModel]
-  )
-
   const handleCopyCurl = useCallback(async () => {
     setCopyingCurl(true)
     try {
@@ -342,41 +325,6 @@ export function BrandOverviewDashboard() {
     }
   }
 
-  const onboardingSteps = [
-    {
-      index: 1,
-      title: t('Create API Key'),
-      description: t(
-        'Generate isolated access credentials for your apps or local tools'
-      ),
-      completed: keys.length > 0,
-      to: '/keys' as const,
-      cta: keys.length > 0 ? t('Manage Keys') : t('Create'),
-    },
-    {
-      index: 2,
-      title: isWalletVisible
-        ? t('Activate Starter Plan or Top Up')
-        : t('Request Trial Credits'),
-      description: isWalletVisible
-        ? t('First order ¥19.9 gets ¥26 (+30% bonus), or top up as needed')
-        : t('Contact our team for trial credits or corporate billing'),
-      completed: walletQuota > 0 || subSummary.activeCount > 0,
-      to: (isWalletVisible ? '/wallet' : '/contact') as '/wallet' | '/contact',
-      cta: isWalletVisible ? t('Go to Wallet') : t('Contact Support'),
-    },
-    {
-      index: 3,
-      title: t('1-Click Client Setup or Make a Request'),
-      description: t(
-        'Automatically generate configs for WorkBuddy, Claude Code, and Codex'
-      ),
-      completed: totalRequests > 0,
-      to: '/client-config' as const,
-      cta: t('Configure'),
-    },
-  ]
-  const completedSteps = onboardingSteps.filter((s) => s.completed).length
   const activeHoveredDay =
     hoveredDayIndex !== null ? trendPoints[hoveredDayIndex] : null
 
@@ -415,152 +363,128 @@ export function BrandOverviewDashboard() {
       <SectionPageLayout.Content>
         <div className='space-y-4'>
           <BrandDashboardTabs activeSection='overview' />
-          <div className='mx-auto flex w-full max-w-6xl flex-col gap-5'>
+          <div className='flex w-full max-w-6xl flex-col gap-4'>
             {/* Optional 1-line Dismissible Announcement Strip */}
-          {showAnnouncementStrip && latestAnnouncement && (
-            <div className='bg-card flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs'>
-              <button
-                type='button'
-                onClick={() => {
-                  setSelectedAnnouncement(latestAnnouncement)
-                  setAnnouncementDialogOpen(true)
-                }}
-                className='group flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none'
-              >
-                <span
-                  className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    getAnnouncementColorClass(latestAnnouncement.type)
-                  )}
-                  aria-hidden='true'
-                />
-                <span className='text-foreground group-hover:text-primary truncate font-medium transition-colors'>
-                  {getPreviewText(latestAnnouncement.content)}
-                </span>
-                <span className='text-muted-foreground hidden shrink-0 sm:inline'>
-                  {t('View details')}
-                </span>
-              </button>
-              <div className='flex shrink-0 items-center gap-2'>
-                <Link
-                  to='/contact'
-                  search={{ tab: 'announcements' } as never}
-                  className='text-muted-foreground hover:text-foreground hidden text-[11px] transition-colors md:inline'
-                >
-                  {t('All announcements')}
-                </Link>
+            {showAnnouncementStrip && latestAnnouncement && (
+              <div className='bg-card flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs'>
                 <button
                   type='button'
-                  onClick={handleDismissAnnouncement}
-                  aria-label={t('Dismiss announcement')}
-                  className='text-muted-foreground hover:text-foreground rounded-sm p-0.5 transition-colors'
+                  onClick={() => {
+                    setSelectedAnnouncement(latestAnnouncement)
+                    setAnnouncementDialogOpen(true)
+                  }}
+                  className='group flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none'
+                >
+                  <span
+                    className={cn(
+                      'size-1.5 shrink-0 rounded-full',
+                      getAnnouncementColorClass(latestAnnouncement.type)
+                    )}
+                    aria-hidden='true'
+                  />
+                  <span className='text-foreground group-hover:text-primary truncate font-medium transition-colors'>
+                    {getPreviewText(latestAnnouncement.content)}
+                  </span>
+                  <span className='text-muted-foreground hidden shrink-0 sm:inline'>
+                    {t('View details')}
+                  </span>
+                </button>
+                <div className='flex shrink-0 items-center gap-2'>
+                  <Link
+                    to='/contact'
+                    search={{ tab: 'announcements' } as never}
+                    className='text-muted-foreground hover:text-foreground hidden text-[11px] transition-colors md:inline'
+                  >
+                    {t('All announcements')}
+                  </Link>
+                  <button
+                    type='button'
+                    onClick={handleDismissAnnouncement}
+                    aria-label={t('Dismiss announcement')}
+                    className='text-muted-foreground hover:text-foreground rounded-sm p-0.5 transition-colors'
+                  >
+                    <X className='size-3.5' aria-hidden='true' />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* OpenRouter-style Calm Centered Cold-Start Hero */}
+            {showSetupGuide && (
+              <div className='bg-card relative rounded-xl border px-6 py-7 text-center'>
+                <button
+                  type='button'
+                  onClick={() => setManualSetupGuide(false)}
+                  aria-label={t('Hide')}
+                  className='text-muted-foreground hover:text-foreground absolute top-3 right-3 rounded-md p-1 transition-colors'
                 >
                   <X className='size-3.5' aria-hidden='true' />
                 </button>
-              </div>
-            </div>
-          )}
-
-          {/* Progressive-Disclosure Onboarding Panel (auto-open ONLY for cold-start, session-scoped) */}
-          {showSetupGuide && (
-            <div className='bg-card grid gap-5 rounded-xl border p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]'>
-              <div className='flex flex-col justify-between gap-3'>
-                <div className='flex items-center justify-between gap-2'>
-                  <div className='flex items-center gap-2'>
-                    <h2 className='text-foreground text-sm font-semibold'>
-                      {t('Quickstart')}
-                    </h2>
-                    <span className='bg-muted text-muted-foreground rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums'>
-                      {completedSteps}/3
-                    </span>
-                  </div>
+                <h2 className='text-foreground text-base font-semibold tracking-tight'>
+                  {t('Make your first request')}
+                </h2>
+                <p className='text-muted-foreground mx-auto mt-1.5 max-w-lg text-xs leading-relaxed'>
+                  {t(
+                    'Create an API key and connect your client in one click. Your usage and spend will appear here automatically.'
+                  )}
+                </p>
+                <div className='mt-5 flex flex-wrap items-center justify-center gap-2.5'>
+                  <Link
+                    to='/keys'
+                    className={cn(
+                      buttonVariants({ variant: 'default', size: 'sm' }),
+                      'h-8 gap-1.5 px-3.5 text-xs'
+                    )}
+                  >
+                    <KeyRound className='size-3.5' aria-hidden='true' />
+                    {t('Create API Key')}
+                  </Link>
+                  <Link
+                    to='/client-config'
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'h-8 gap-1.5 px-3.5 text-xs'
+                    )}
+                  >
+                    <Plug className='size-3.5' aria-hidden='true' />
+                    {t('1-Click Client Setup')}
+                  </Link>
+                  {isWalletVisible && (
+                    <Link
+                      to='/wallet'
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'sm' }),
+                        'h-8 gap-1.5 px-3.5 text-xs'
+                      )}
+                    >
+                      <Wallet className='size-3.5' aria-hidden='true' />
+                      {t('Top Up / Plans')}
+                    </Link>
+                  )}
                   <button
                     type='button'
-                    onClick={() => setManualSetupGuide(false)}
-                    className='text-muted-foreground hover:text-foreground text-xs transition-colors'
-                  >
-                    {t('Hide')}
-                  </button>
-                </div>
-                <ol className='divide-y rounded-lg border'>
-                  {onboardingSteps.map((step) => (
-                    <li key={step.index}>
-                      <Link
-                        to={step.to}
-                        className='group hover:bg-muted/35 flex items-center justify-between gap-3 px-3 py-2.5 transition-colors'
-                      >
-                        <div className='flex min-w-0 items-center gap-2.5'>
-                          <span
-                            className={cn(
-                              'flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-medium',
-                              step.completed
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                : 'border-border text-muted-foreground'
-                            )}
-                          >
-                            {step.completed ? (
-                              <Check className='size-3' />
-                            ) : (
-                              step.index
-                            )}
-                          </span>
-                          <div className='min-w-0'>
-                            <div className='text-foreground truncate text-xs font-medium'>
-                              {step.title}
-                            </div>
-                            <p className='text-muted-foreground truncate text-[11px]'>
-                              {step.description}
-                            </p>
-                          </div>
-                        </div>
-                        <span className='text-muted-foreground group-hover:text-foreground inline-flex shrink-0 items-center gap-0.5 text-xs transition-colors'>
-                          {step.cta}
-                          <ChevronRight className='size-3.5' />
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              <div className='flex flex-col justify-between gap-3'>
-                <div className='flex items-center justify-between gap-2'>
-                  <div className='text-muted-foreground text-xs'>
-                    {t('First request example')} ·{' '}
-                    <span className='text-foreground font-mono'>
-                      {exampleModel}
-                    </span>
-                  </div>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    className='h-7 gap-1.5 px-2.5 text-xs'
                     onClick={handleCopyCurl}
                     disabled={copyingCurl}
+                    className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-2 py-1 text-xs underline-offset-4 transition-colors hover:underline'
                   >
                     <Copy className='size-3' aria-hidden='true' />
-                    {t('Copy command')}
-                  </Button>
+                    {t('Copy cURL example')}
+                  </button>
                 </div>
-                <pre className='bg-muted/40 text-foreground flex-1 overflow-x-auto rounded-lg border p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all'>
-                  <code>{curlDisplay}</code>
-                </pre>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Row 1: Primary Single-Screen Cockpit (Asset Hero + 7-Day Activity Trend) */}
-          <div className='bg-card grid grid-cols-1 divide-y rounded-xl border lg:grid-cols-[minmax(320px,0.88fr)_minmax(0,1.12fr)] lg:divide-x lg:divide-y-0'>
-            {/* Left: Primary Focal Point — Available Balance & Actions */}
-            <div className='flex flex-col justify-between gap-5 p-6'>
-              <div className='space-y-3'>
+            {/* Row 1: OpenRouter-style 4-Column Restrained KPI Strip */}
+            <div className='grid grid-cols-2 gap-3.5 lg:grid-cols-4'>
+              {/* KPI 1: Available Balance */}
+              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
                 <div className='flex items-center justify-between gap-2'>
-                  <span className='text-muted-foreground text-xs font-medium'>
+                  <span className='text-muted-foreground text-xs'>
                     {t('Available Balance')}
                   </span>
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1.5 text-xs font-medium',
+                      'inline-flex items-center gap-1 text-[11px] font-medium',
                       healthMeta.textClass
                     )}
                   >
@@ -573,252 +497,278 @@ export function BrandOverviewDashboard() {
                     {t(healthMeta.labelKey)}
                   </span>
                 </div>
-
                 {subscriptionQuery.isLoading ? (
-                  <Skeleton className='h-9 w-40' />
+                  <Skeleton className='h-8 w-28' />
                 ) : (
-                  <div className='text-foreground font-mono text-3xl font-semibold tracking-tight tabular-nums'>
+                  <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
                     {subSummary.hasUnlimited
                       ? t('Unlimited')
                       : formatQuota(totalAvailableQuota)}
                   </div>
                 )}
-
                 {subSummary.activeCount > 0 &&
                 !subSummary.hasUnlimited &&
                 subSummary.totalQuota > 0 ? (
-                  <div className='space-y-1.5'>
-                    <Progress value={subSummary.usagePercent} className='h-1.5' />
-                    <div className='text-muted-foreground flex justify-between text-[11px] tabular-nums'>
-                      <span>
-                        {subSummary.minRemainDays !== null
-                          ? t('Plan remaining {{quota}} ({{days}}d)', {
-                              quota: formatQuota(subSummary.remainQuota),
-                              days: subSummary.minRemainDays,
-                            })
-                          : t('Plan remaining {{quota}}', {
-                              quota: formatQuota(subSummary.remainQuota),
-                            })}
-                      </span>
-                      <span>
+                  <div className='space-y-1'>
+                    <Progress
+                      value={subSummary.usagePercent}
+                      className='h-1'
+                    />
+                    <div className='text-muted-foreground flex items-center justify-between text-[11px] tabular-nums'>
+                      <span className='truncate'>
                         {t('Wallet {{quota}}', {
                           quota: formatQuota(walletQuota),
                         })}
                       </span>
+                      <Link
+                        to={isWalletVisible ? '/wallet' : '/contact'}
+                        className='hover:text-foreground shrink-0 transition-colors'
+                      >
+                        {isWalletVisible ? t('Top Up') : t('Support')} ›
+                      </Link>
                     </div>
                   </div>
                 ) : (
-                  <div className='text-muted-foreground text-xs tabular-nums'>
-                    {t('Wallet balance {{quota}}', {
-                      quota: formatQuota(walletQuota),
-                    })}
-                    {subSummary.activeCount > 0
-                      ? ` · ${t('{{count}} active subscription(s)', {
-                          count: subSummary.activeCount,
-                        })}`
-                      : ''}
+                  <div className='text-muted-foreground flex items-center justify-between gap-2 text-[11px] tabular-nums'>
+                    <span className='truncate'>
+                      {t('Wallet balance {{quota}}', {
+                        quota: formatQuota(walletQuota),
+                      })}
+                    </span>
+                    <Link
+                      to={isWalletVisible ? '/wallet' : '/contact'}
+                      className='hover:text-foreground shrink-0 transition-colors'
+                    >
+                      {isWalletVisible ? t('Top Up') : t('Support')} ›
+                    </Link>
                   </div>
                 )}
               </div>
 
-              <div className='border-border/70 grid grid-cols-3 gap-3 border-t pt-4'>
-                <div className='min-w-0'>
-                  <div className='text-muted-foreground truncate text-[11px]'>
-                    {t('Today Usage')}
-                  </div>
-                  <div className='text-foreground mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
-                    {formatQuota(recent24hUsage)}
-                  </div>
+              {/* KPI 2: Today Usage */}
+              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
+                <span className='text-muted-foreground text-xs'>
+                  {t('Today Usage')}
+                </span>
+                <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
+                  {formatQuota(recent24hUsage)}
                 </div>
-                <div className='min-w-0'>
-                  <div className='text-muted-foreground truncate text-[11px]'>
-                    {t('Total Usage')}
-                  </div>
-                  <div className='text-foreground mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
-                    {formatQuota(totalUsedQuota)}
-                  </div>
-                </div>
-                <div className='min-w-0'>
-                  <div className='text-muted-foreground truncate text-[11px]'>
-                    {t('Total Requests')}
-                  </div>
-                  <div className='text-foreground mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
-                    {formatNumber(totalRequests)}
-                  </div>
-                </div>
-              </div>
-
-              <div className='flex flex-wrap items-center gap-2'>
-                <Link
-                  to={isWalletVisible ? '/wallet' : '/contact'}
-                  className={cn(
-                    buttonVariants({ variant: 'default', size: 'sm' }),
-                    'h-8 gap-1.5 text-xs'
-                  )}
-                >
-                  <Wallet className='size-3.5' aria-hidden='true' />
-                  {isWalletVisible
-                    ? t('Top Up / Plans')
-                    : t('Contact Sales to Top Up')}
-                </Link>
-                <Link
-                  to='/keys'
-                  className={cn(
-                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                    'h-8 gap-1.5 text-xs'
-                  )}
-                >
-                  <KeyRound className='size-3.5' aria-hidden='true' />
-                  {t('Manage Keys')}
-                  <span className='text-muted-foreground font-mono tabular-nums'>
-                    ({activeKeyCount})
-                  </span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Right: OpenRouter-Style Monochrome 7-Day Activity Trend */}
-            <div className='flex flex-col justify-between gap-4 p-6'>
-              <div className='flex flex-wrap items-baseline justify-between gap-2'>
-                <div className='space-y-1'>
-                  <h2 className='text-foreground text-sm font-semibold'>
-                    {t('7-Day Usage Trend')}
-                  </h2>
-                  <p className='text-muted-foreground font-mono text-xs tabular-nums'>
-                    {activeHoveredDay
-                      ? t('{{date}} Usage {{quota}} ({{count}} requests)', {
-                          date: activeHoveredDay.label,
-                          quota: formatQuota(activeHoveredDay.quota),
-                          count: formatNumber(activeHoveredDay.requests),
-                        })
-                      : t('7-Day Total {{quota}} ({{count}} requests)', {
-                          quota: formatQuota(sevenDayQuotaTotal),
-                          count: formatNumber(sevenDayRequestTotal),
-                        })}
-                  </p>
-                </div>
-                <Link
-                  to='/dashboard/$section'
-                  params={{ section: 'models' }}
-                  className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
-                >
-                  {t('Detailed Analytics')}
-                  <ArrowUpRight className='size-3.5' aria-hidden='true' />
-                </Link>
-              </div>
-
-              {trendQuery.isLoading ? (
-                <Skeleton className='h-36 w-full rounded-lg' />
-              ) : (
-                <div className='grid h-36 grid-cols-7 items-end gap-2.5 sm:gap-3'>
-                  {trendPoints.map((pt, idx) => {
-                    const ratio =
-                      maxTrendQuota > 0
-                        ? Math.max(0.06, pt.quota / maxTrendQuota)
-                        : 0.04
-                    const isHovered = hoveredDayIndex === idx
-                    let barToneClass = 'bg-muted'
-                    if (pt.quota > 0) {
-                      barToneClass = isHovered
-                        ? 'bg-foreground'
-                        : 'bg-foreground/75 group-hover:bg-foreground'
-                    }
-                    return (
-                      <button
-                        key={pt.dateKey}
-                        type='button'
-                        onMouseEnter={() => setHoveredDayIndex(idx)}
-                        onMouseLeave={() => setHoveredDayIndex(null)}
-                        onFocus={() => setHoveredDayIndex(idx)}
-                        onBlur={() => setHoveredDayIndex(null)}
-                        aria-label={t(
-                          '{{date}}: {{quota}}, {{count}} requests',
-                          {
-                            date: pt.label,
-                            quota: formatQuota(pt.quota),
-                            count: pt.requests,
-                          }
-                        )}
-                        className='group flex h-full flex-col items-center justify-end gap-2 outline-none'
-                      >
-                        <div className='flex w-full flex-1 items-end'>
-                          <div
-                            style={{
-                              height: `${Math.round(ratio * 100)}%`,
-                            }}
-                            className={cn(
-                              'w-full rounded-t-md transition-colors',
-                              barToneClass
-                            )}
-                          />
-                        </div>
-                        <span
-                          className={cn(
-                            'font-mono text-[11px] tabular-nums transition-colors',
-                            isHovered
-                              ? 'text-foreground font-medium'
-                              : 'text-muted-foreground'
-                          )}
-                        >
-                          {pt.label}
-                        </span>
-                      </button>
-                    )
+                <div className='text-muted-foreground truncate text-[11px] tabular-nums'>
+                  {t('7-Day Total {{quota}}', {
+                    quota: formatQuota(sevenDayQuotaTotal),
                   })}
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
 
-          {/* Row 2: Minimal Cloudflare-Style API Readiness Bar */}
-          <div className='bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs'>
-            <div className='flex min-w-0 flex-wrap items-center gap-2.5'>
-              <span className='inline-flex items-center gap-1.5 font-medium'>
-                <span
-                  className='size-1.5 rounded-full bg-emerald-500'
-                  aria-hidden='true'
-                />
-                <span className='text-muted-foreground'>
-                  {t('Primary API')}
+              {/* KPI 3: Total Requests */}
+              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
+                <span className='text-muted-foreground text-xs'>
+                  {t('Total Requests')}
                 </span>
-              </span>
-              <code className='bg-muted/50 text-foreground rounded px-2 py-0.5 font-mono text-xs'>
-                {baseUrl}
-              </code>
-              <CopyButton
-                value={baseUrl}
-                variant='ghost'
-                size='sm'
-                className='size-7 p-0'
-                iconClassName='size-3.5'
-                tooltip={t('Copy URL')}
-                aria-label={t('Copy URL')}
-              />
-              <button
-                type='button'
-                onClick={handleTestLatency}
-                disabled={pingStatus.testing}
-                className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition-colors'
-              >
-                <Zap
-                  className={cn(
-                    'size-3',
-                    pingStatus.testing && 'animate-pulse'
-                  )}
-                  aria-hidden='true'
-                />
-                {pingLabel}
-              </button>
+                <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
+                  {formatNumber(totalRequests)}
+                </div>
+                <div className='text-muted-foreground truncate text-[11px] tabular-nums'>
+                  {t('Total Usage')} {formatQuota(totalUsedQuota)}
+                </div>
+              </div>
+
+              {/* KPI 4: Active API Keys */}
+              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
+                <div className='flex items-center justify-between gap-2'>
+                  <span className='text-muted-foreground text-xs'>
+                    {t('API Keys')}
+                  </span>
+                  <Link
+                    to='/keys'
+                    className='text-muted-foreground hover:text-foreground text-[11px] transition-colors'
+                  >
+                    {t('Manage Keys')} ›
+                  </Link>
+                </div>
+                <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
+                  {formatNumber(activeKeyCount)}
+                </div>
+                <div className='text-muted-foreground truncate text-[11px]'>
+                  {activeKeyCount > 0
+                    ? t('Active API keys ready to use')
+                    : t('No active keys yet')}
+                </div>
+              </div>
             </div>
 
-            <Link
-              to='/client-config'
-              className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 font-medium transition-colors'
-            >
-              {t('1-Click Client Setup')}
-              <ChevronRight className='size-3.5' aria-hidden='true' />
-            </Link>
-          </div>
+            {/* Row 2: 2-Column Activity Trend + Quick Client Setup */}
+            <div className='grid grid-cols-1 gap-4 lg:grid-cols-12'>
+              {/* Left: 7-Day Activity Trend (with OpenRouter calm empty state) */}
+              <div className='bg-card flex flex-col justify-between gap-4 rounded-xl border p-5 lg:col-span-7'>
+                <div className='flex flex-wrap items-baseline justify-between gap-2'>
+                  <div className='space-y-0.5'>
+                    <h2 className='text-foreground text-sm font-semibold'>
+                      {t('7-Day Usage Trend')}
+                    </h2>
+                    <p className='text-muted-foreground font-mono text-xs tabular-nums'>
+                      {activeHoveredDay
+                        ? t('{{date}} Usage {{quota}} ({{count}} requests)', {
+                            date: activeHoveredDay.label,
+                            quota: formatQuota(activeHoveredDay.quota),
+                            count: formatNumber(activeHoveredDay.requests),
+                          })
+                        : t('7-Day Total {{quota}} ({{count}} requests)', {
+                            quota: formatQuota(sevenDayQuotaTotal),
+                            count: formatNumber(sevenDayRequestTotal),
+                          })}
+                    </p>
+                  </div>
+                  <Link
+                    to='/dashboard/$section'
+                    params={{ section: 'models' }}
+                    className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
+                  >
+                    {t('Detailed Analytics')}
+                    <ArrowUpRight className='size-3.5' aria-hidden='true' />
+                  </Link>
+                </div>
+
+                {trendQuery.isLoading && (
+                  <Skeleton className='h-36 w-full rounded-lg' />
+                )}
+                {!trendQuery.isLoading && sevenDayRequestTotal === 0 && (
+                  <div className='text-muted-foreground flex h-36 items-center justify-center rounded-lg border border-dashed text-xs'>
+                    {t('No usage data in this time range')}
+                  </div>
+                )}
+                {!trendQuery.isLoading && sevenDayRequestTotal > 0 && (
+                  <div className='grid h-36 grid-cols-7 items-end gap-2.5 sm:gap-3'>
+                    {trendPoints.map((pt, idx) => {
+                      const ratio =
+                        maxTrendQuota > 0
+                          ? Math.max(0.06, pt.quota / maxTrendQuota)
+                          : 0.04
+                      const isHovered = hoveredDayIndex === idx
+                      let barToneClass = 'bg-muted'
+                      if (pt.quota > 0) {
+                        barToneClass = isHovered
+                          ? 'bg-foreground'
+                          : 'bg-foreground/75 group-hover:bg-foreground'
+                      }
+                      return (
+                        <button
+                          key={pt.dateKey}
+                          type='button'
+                          onMouseEnter={() => setHoveredDayIndex(idx)}
+                          onMouseLeave={() => setHoveredDayIndex(null)}
+                          onFocus={() => setHoveredDayIndex(idx)}
+                          onBlur={() => setHoveredDayIndex(null)}
+                          aria-label={t(
+                            '{{date}}: {{quota}}, {{count}} requests',
+                            {
+                              date: pt.label,
+                              quota: formatQuota(pt.quota),
+                              count: pt.requests,
+                            }
+                          )}
+                          className='group flex h-full flex-col items-center justify-end gap-2 outline-none'
+                        >
+                          <div className='flex w-full flex-1 items-end'>
+                            <div
+                              style={{
+                                height: `${Math.round(ratio * 100)}%`,
+                              }}
+                              className={cn(
+                                'w-full rounded-t-md transition-colors',
+                                barToneClass
+                              )}
+                            />
+                          </div>
+                          <span
+                            className={cn(
+                              'font-mono text-[11px] tabular-nums transition-colors',
+                              isHovered
+                                ? 'text-foreground font-medium'
+                                : 'text-muted-foreground'
+                            )}
+                          >
+                            {pt.label}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Beginner-Friendly API Endpoint & 1-Click Client Setup */}
+              <div className='bg-card flex flex-col justify-between gap-4 rounded-xl border p-5 lg:col-span-5'>
+                <div className='space-y-3'>
+                  <div className='flex items-center justify-between gap-2'>
+                    <h2 className='text-foreground text-sm font-semibold'>
+                      {t('API & Client Quick Setup')}
+                    </h2>
+                    <span className='inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400'>
+                      <span
+                        className='size-1.5 rounded-full bg-emerald-500'
+                        aria-hidden='true'
+                      />
+                      {t('Ready')}
+                    </span>
+                  </div>
+
+                  <div className='bg-muted/40 flex items-center justify-between gap-2 rounded-lg border px-3 py-2'>
+                    <code className='text-foreground truncate font-mono text-xs'>
+                      {baseUrl}
+                    </code>
+                    <div className='flex shrink-0 items-center gap-1'>
+                      <CopyButton
+                        value={baseUrl}
+                        variant='ghost'
+                        size='sm'
+                        className='size-7 p-0'
+                        iconClassName='size-3.5'
+                        tooltip={t('Copy URL')}
+                        aria-label={t('Copy URL')}
+                      />
+                      <button
+                        type='button'
+                        onClick={handleTestLatency}
+                        disabled={pingStatus.testing}
+                        className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition-colors'
+                      >
+                        <Zap
+                          className={cn(
+                            'size-3',
+                            pingStatus.testing && 'animate-pulse'
+                          )}
+                          aria-hidden='true'
+                        />
+                        {pingLabel}
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className='text-muted-foreground text-xs leading-relaxed'>
+                    {t(
+                      'Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.'
+                    )}
+                  </p>
+                </div>
+
+                <div className='flex flex-wrap items-center gap-2 pt-1'>
+                  <Link
+                    to='/client-config'
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'sm' }),
+                      'h-8 flex-1 justify-between gap-1.5 text-xs'
+                    )}
+                  >
+                    <span className='inline-flex items-center gap-1.5'>
+                      <Plug className='size-3.5' aria-hidden='true' />
+                      {t('1-Click Client Setup')}
+                    </span>
+                    <ChevronRight className='size-3.5' aria-hidden='true' />
+                  </Link>
+                </div>
+              </div>
+            </div>
 
           {/* Row 3: Admin-only Collapsible Ops Health (collapsed by default to keep Overview crisp) */}
           {isAdmin && (

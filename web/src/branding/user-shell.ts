@@ -14,7 +14,6 @@ import {
   Headset,
   Key,
   Plug,
-  ServerCog,
   Settings,
   ShieldCheck,
   User,
@@ -33,33 +32,14 @@ import type {
 
 export const USER_SETTINGS_PATHS = ['/profile', '/security', '/contact'] as const
 
-export const ADMIN_CONSOLE_PATHS = [
-  '/channels',
-  '/models',
-  '/users',
-  '/redemption-codes',
-  '/subscriptions',
-  '/system-info',
-  '/task-plugins',
-  '/request-processing',
-] as const
-
 export const USER_SETTINGS_VIEW_ID = 'user-settings'
-export const ADMIN_CONSOLE_VIEW_ID = 'admin-console'
 
 const USER_SETTINGS_PATH_PATTERN = /^\/(profile|security|contact)(\/|$)/
-
-const ADMIN_CONSOLE_PATH_PATTERN =
-  /^\/(channels|models|users|redemption-codes|subscriptions|system-info|task-plugins|request-processing)(\/|$)/
 
 const ROOT_VIEW_KEY = '__root'
 
 export function isUserSettingsPath(pathname: string): boolean {
   return USER_SETTINGS_PATH_PATTERN.test(pathname)
-}
-
-export function isAdminConsolePath(pathname: string): boolean {
-  return ADMIN_CONSOLE_PATH_PATTERN.test(pathname)
 }
 
 function collectVisibleUrls(rootNavGroups: NavGroup[]): Set<string> {
@@ -106,28 +86,10 @@ export function resolveUserSidebarView(
   isAdmin: boolean,
   t: TFunction
 ): ResolvedSidebarView | null {
-  const visibleUrls = collectVisibleUrls(rootNavGroups)
+  // Admins keep all upstream menus flat on the left sidebar for fast ops access.
+  if (isAdmin) return null
 
-  // Admin drill-in console view: preserves all upstream admin items with Back to Workspace
-  if (isAdmin && isAdminConsolePath(pathname)) {
-    const adminGroup = rootNavGroups.find((g) => g.id === 'admin')
-    if (adminGroup && adminGroup.items.length > 0) {
-      const adminNavGroups: NavGroup[] = [adminGroup]
-      return {
-        key: ADMIN_CONSOLE_VIEW_ID,
-        view: {
-          id: ADMIN_CONSOLE_VIEW_ID,
-          pathPattern: ADMIN_CONSOLE_PATH_PATTERN,
-          parent: {
-            to: '/dashboard/overview',
-            label: 'Back to Workspace',
-          },
-          getNavGroups: () => adminNavGroups,
-        },
-        navGroups: adminNavGroups,
-      }
-    }
-  }
+  const visibleUrls = collectVisibleUrls(rootNavGroups)
 
   // Settings & Support drill-in view (shared by normal users and admins)
   if (isUserSettingsPath(pathname)) {
@@ -248,43 +210,6 @@ export function resolveUserSidebarView(
       title: t('Workspace'),
       items: workspaceItems,
     })
-  }
-
-  // Compact Admin entry group for Admin/SuperAdmin: 1-click drill-in to Admin Console
-  // plus System Settings (preserving modelPricing badge expectations).
-  if (isAdmin) {
-    const adminGroup = rootNavGroups.find((g) => g.id === 'admin')
-    if (adminGroup && adminGroup.items.length > 0) {
-      const adminEntryItems: NavItem[] = []
-      const firstAdminConsoleItem = adminGroup.items.find(
-        (item): item is NavLink =>
-          'url' in item &&
-          typeof item.url === 'string' &&
-          item.url !== '/system-settings/site'
-      )
-      if (firstAdminConsoleItem) {
-        adminEntryItems.push({
-          title: t('Admin Console'),
-          url: firstAdminConsoleItem.url,
-          activeUrls: [...ADMIN_CONSOLE_PATHS],
-          icon: ServerCog,
-        })
-      }
-      const systemSettingsItem = adminGroup.items.find(
-        (item): item is NavLink =>
-          'url' in item && item.url === '/system-settings/site'
-      )
-      if (systemSettingsItem) {
-        adminEntryItems.push(systemSettingsItem)
-      }
-      if (adminEntryItems.length > 0) {
-        navGroups.push({
-          id: 'admin',
-          title: t('Admin'),
-          items: adminEntryItems,
-        })
-      }
-    }
   }
 
   return {
