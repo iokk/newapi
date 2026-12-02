@@ -7864,6 +7864,13 @@
     "Using wallet balance by default": "Using wallet balance by default",
     "Enterprise dedicated routing": "Enterprise dedicated routing",
     "Connect with our team via WeChat, Feishu, or email": "Connect with our team via WeChat, Feishu, or email",
-    "Support": "Support"
+    "Support": "Support",
+    "Workspace": "Workspace",
+    "Settings & Support": "Settings & Support",
+    "Account & Security": "Account & Security",
+    "Setup & Support": "Setup & Support",
+    "Back to Workspace": "Back to Workspace",
+    "API Endpoint": "API Endpoint",
+    "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio.": "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio."
   }
 }

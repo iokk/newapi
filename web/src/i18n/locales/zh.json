@@ -7867,6 +7867,13 @@
     "Using wallet balance by default": "默认使用账户余额",
     "Enterprise dedicated routing": "企业专属高可用通道",
     "Connect with our team via WeChat, Feishu, or email": "通过微信、飞书或邮件联系专属商务与技术支持",
-    "Support": "支持"
+    "Support": "支持",
+    "Workspace": "工作区",
+    "Settings & Support": "设置与支持",
+    "Account & Security": "账户与安全",
+    "Setup & Support": "接入与支持",
+    "Back to Workspace": "返回工作区",
+    "API Endpoint": "接口地址",
+    "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio.": "管理 API 密钥，可直接接入 Cursor、Claude Code 或 Cherry Studio。"
   }
 }

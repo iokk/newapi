@@ -20,6 +20,10 @@ import { useLocation } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import {
+  getSearchableNavGroups,
+  resolveUserSidebarView,
+} from '@/branding/user-shell' // CUSTOM(brand)
 import { resolveSidebarView } from '@/components/layout/lib/sidebar-view-registry'
 import type {
   NavGroup,
@@ -49,18 +53,17 @@ const ROOT_VIEW_KEY = '__root'
  * — those filters target known dashboard URLs only, and gating is
  * already enforced at the route level (`beforeLoad` redirects).
  */
-export function useSidebarView(): ResolvedSidebarView {
-  const { t } = useTranslation()
-  const pathname = useLocation({ select: (l) => l.pathname })
+function useRootNavGroups(badges?: SidebarBadges): {
+  isAdmin: boolean
+  rootNavGroups: NavGroup[]
+} {
   const userRole = useAuthStore((s) => s.auth.user?.role)
-  const modelPricingBadge = useModelPricingIssueBadge()
-  const badges: SidebarBadges = { modelPricing: modelPricingBadge }
   const rootSidebarData = useSidebarData(badges)
   const configFilteredRoot = useSidebarConfig(rootSidebarData.navGroups)
+  const role = userRole ?? ROLE.GUEST
+  const isAdmin = role >= ROLE.ADMIN
 
   const rootNavGroups = useMemo<NavGroup[]>(() => {
-    const role = userRole ?? ROLE.GUEST
-    const isAdmin = role >= ROLE.ADMIN
     return configFilteredRoot
       .filter((group) => (group.id === 'admin' ? isAdmin : true))
       .map((group) => {
@@ -69,7 +72,17 @@ export function useSidebarView(): ResolvedSidebarView {
         )
         return items.length === group.items.length ? group : { ...group, items }
       })
-  }, [configFilteredRoot, userRole])
+  }, [configFilteredRoot, isAdmin, role])
+
+  return { isAdmin, rootNavGroups }
+}
+
+export function useSidebarView(): ResolvedSidebarView {
+  const { t } = useTranslation()
+  const pathname = useLocation({ select: (l) => l.pathname })
+  const modelPricingBadge = useModelPricingIssueBadge()
+  const badges: SidebarBadges = { modelPricing: modelPricingBadge }
+  const { isAdmin, rootNavGroups } = useRootNavGroups(badges)
 
   const view = resolveSidebarView(pathname)
 
@@ -81,9 +94,19 @@ export function useSidebarView(): ResolvedSidebarView {
     }
   }
 
+  // CUSTOM(brand): simplified workspace shell & drill-in settings for non-admin users
+  const brandView = resolveUserSidebarView(pathname, rootNavGroups, isAdmin, t)
+  if (brandView) return brandView
+
   return {
     key: ROOT_VIEW_KEY,
     view: null,
     navGroups: rootNavGroups,
   }
+}
+
+// CUSTOM(brand): keep full accessible internal navigation searchable from any view
+export function useSearchNavGroups(): NavGroup[] {
+  const { rootNavGroups } = useRootNavGroups()
+  return useMemo(() => getSearchableNavGroups(rootNavGroups), [rootNavGroups])
 }

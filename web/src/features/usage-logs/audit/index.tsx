@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BrandUsageLogsTabs } from '@/branding/usage-logs-tabs' // CUSTOM(brand): unified 3-in-1 usage logs tabs
 import { SectionPageLayout } from '@/components/layout'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getUserProfile } from '@/features/profile/api'
@@ -107,6 +108,8 @@ export function AuditLogs() {
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className='flex h-full min-h-0 flex-col gap-3'>
+          {/* CUSTOM(brand): unified 3-in-1 usage logs underline tabs */}
+          <BrandUsageLogsTabs activeTab='audit' />
           {accessRevoked && (
             <p role='status' className='text-muted-foreground shrink-0 text-xs'>
               {t('Audit access changed. Showing only your records.')}
