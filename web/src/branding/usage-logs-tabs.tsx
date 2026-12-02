@@ -102,7 +102,7 @@ export function BrandUsageLogsTabs({
   return (
     <div
       data-slot='brand-usage-logs-tabs'
-      className='border-border/60 shrink-0 border-b pb-1'
+      className='border-border/60 w-full shrink-0 border-b pb-1'
     >
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList

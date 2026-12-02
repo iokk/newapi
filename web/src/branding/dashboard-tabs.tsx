@@ -33,7 +33,7 @@ const DASHBOARD_TABS: readonly DashboardTabItem[] = [
   },
   {
     id: 'models',
-    titleKey: 'Dashboard',
+    titleKey: 'Model Call Analytics',
     url: '/dashboard/models',
   },
   {
@@ -44,7 +44,7 @@ const DASHBOARD_TABS: readonly DashboardTabItem[] = [
   },
   {
     id: 'users',
-    titleKey: 'Users',
+    titleKey: 'User Analytics',
     url: '/dashboard/users',
     adminOnly: true,
   },
@@ -108,7 +108,7 @@ export function BrandDashboardTabs({
   return (
     <div
       data-slot='brand-dashboard-tabs'
-      className='border-border/60 border-b pb-1'
+      className='border-border/60 w-full border-b pb-1'
     >
       <Tabs value={activeSection} onValueChange={handleSectionChange}>
         <TabsList
