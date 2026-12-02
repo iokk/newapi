@@ -55,14 +55,16 @@ describe('BrandDashboardTabs', () => {
     renderWithStatus(<BrandDashboardTabs activeSection='overview' />)
 
     const overviewTab = screen.getByRole('tab', { name: 'Overview' })
-    const dashboardTab = screen.getByRole('tab', { name: 'Dashboard' })
+    const dashboardTab = screen.getByRole('tab', {
+      name: 'Model Call Analytics',
+    })
     const flowTab = screen.getByRole('tab', { name: 'Flow' })
 
     expect(overviewTab).toHaveAttribute('aria-selected', 'true')
     expect(dashboardTab).toHaveAttribute('aria-selected', 'false')
     expect(flowTab).toHaveAttribute('aria-selected', 'false')
     expect(
-      screen.queryByRole('tab', { name: 'Users' })
+      screen.queryByRole('tab', { name: 'User Analytics' })
     ).not.toBeInTheDocument()
 
     const user = userEvent.setup()
@@ -88,12 +90,11 @@ describe('BrandDashboardTabs', () => {
 
     renderWithStatus(<BrandDashboardTabs activeSection='models' />)
 
-    const usersTab = screen.getByRole('tab', { name: 'Users' })
+    const usersTab = screen.getByRole('tab', { name: 'User Analytics' })
     expect(usersTab).toBeVisible()
-    expect(screen.getByRole('tab', { name: 'Dashboard' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
+    expect(
+      screen.getByRole('tab', { name: 'Model Call Analytics' })
+    ).toHaveAttribute('aria-selected', 'true')
 
     await userEvent.click(usersTab)
     expect(navigateMock).toHaveBeenCalledWith({
