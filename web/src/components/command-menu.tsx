@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/command'
 import { useSearch } from '@/context/search-provider'
 import { useTheme } from '@/context/theme-provider'
-import { useSidebarView } from '@/hooks/use-sidebar-view'
+import { useSearchNavGroups } from '@/hooks/use-sidebar-view' // CUSTOM(brand)
 
 import { ScrollArea } from './ui/scroll-area'
 
@@ -44,7 +44,7 @@ export function CommandMenu() {
   const { open, setOpen } = useSearch()
   // Offer the same pages as the sidebar, so search never lists pages the
   // user's role or the sidebar settings hide.
-  const { navGroups } = useSidebarView()
+  const navGroups = useSearchNavGroups() // CUSTOM(brand)
 
   const runCommand = React.useCallback(
     (command: () => unknown) => {

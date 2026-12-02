@@ -61,6 +61,7 @@ import { computeTimeRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { BrandDashboardTabs } from './dashboard-tabs'
 import {
   type AccountHealthState,
   buildDailyTrendPoints,
@@ -407,6 +408,7 @@ export function BrandOverviewDashboard() {
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className='mx-auto flex w-full max-w-6xl flex-col gap-5'>
+          <BrandDashboardTabs activeSection='overview' />
           {/* Optional 1-line Dismissible Announcement Strip */}
           {showAnnouncementStrip && latestAnnouncement && (
             <div className='bg-card flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs'>

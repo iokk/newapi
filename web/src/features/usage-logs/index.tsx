@@ -20,6 +20,7 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BrandUsageLogsTabs } from '@/branding/usage-logs-tabs' // CUSTOM(brand): unified 3-in-1 usage logs tabs
 import { SectionPageLayout } from '@/components/layout'
 import type { NavGroup } from '@/components/layout/types'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -140,6 +141,10 @@ function UsageLogsContent() {
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
           <div className='flex h-full min-h-0 flex-col gap-4'>
+            {/* CUSTOM(brand): unified 3-in-1 usage logs underline tabs */}
+            <BrandUsageLogsTabs
+              activeTab={activeCategory === 'common' ? 'common' : 'task'}
+            />
             {showTaskSwitcher && (
               <Tabs value={activeCategory} onValueChange={handleSectionChange}>
                 <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
