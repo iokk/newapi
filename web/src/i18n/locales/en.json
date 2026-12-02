@@ -7871,6 +7871,7 @@
     "Setup & Support": "Setup & Support",
     "Back to Workspace": "Back to Workspace",
     "API Endpoint": "API Endpoint",
-    "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio.": "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio."
+    "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio.": "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio.",
+    "Admin Console": "Admin Console"
   }
 }

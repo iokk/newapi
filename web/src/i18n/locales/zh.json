@@ -7874,6 +7874,7 @@
     "Setup & Support": "接入与支持",
     "Back to Workspace": "返回工作区",
     "API Endpoint": "接口地址",
-    "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio.": "管理 API 密钥，可直接接入 Cursor、Claude Code 或 Cherry Studio。"
+    "Manage API keys and connect directly to Cursor, Claude Code, or Cherry Studio.": "管理 API 密钥，可直接接入 Cursor、Claude Code 或 Cherry Studio。",
+    "Admin Console": "管理后台"
   }
 }
