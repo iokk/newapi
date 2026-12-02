@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import type { ReactNode } from 'react'
@@ -286,6 +286,25 @@ describe('models-analytics-helpers', () => {
     expect(zeroRanking.items[0].sharePct).toBe(0)
     expect(zeroRanking.items[0].barPct).toBe(100)
   })
+
+  it('keeps cross-year MM-DD dates as distinct chronological buckets in day, hour, and week granularities', () => {
+    const dec2025 = Math.floor(Date.parse('2025-12-01T12:00:00Z') / 1000)
+    const dec2026 = Math.floor(Date.parse('2026-12-01T12:00:00Z') / 1000)
+    const crossYearRows: QuotaDataItem[] = [
+      { created_at: dec2026, model_name: 'gpt-5.4', quota: 500_000, count: 1 },
+      { created_at: dec2025, model_name: 'gpt-5.4', quota: 500_000, count: 1 },
+    ]
+
+    for (const granularity of ['day', 'hour', 'week'] as const) {
+      const seriesData = buildModelSeriesData(crossYearRows, granularity, 'Other')
+      expect(seriesData.points).toHaveLength(2)
+      expect(seriesData.points[0].timestamp).toBe(dec2025)
+      expect(seriesData.points[1].timestamp).toBe(dec2026)
+      expect(seriesData.points[0].totalQuota).toBe(500_000)
+      expect(seriesData.points[1].totalQuota).toBe(500_000)
+      expect(seriesData.points[0].time).toBe(seriesData.points[1].time)
+    }
+  })
 })
 
 describe('BrandModelsAnalytics & Dashboard gating', () => {
@@ -406,6 +425,70 @@ describe('BrandModelsAnalytics & Dashboard gating', () => {
     expect(screen.getByText('模型消费排行')).toBeInTheDocument()
     expect(screen.getByText('Token 与缓存明细')).toBeInTheDocument()
     expect(screen.getByText('暂无模型消费记录')).toBeInTheDocument()
+  })
+
+  it('updates both KPIs and Recharts Y-axis ticks immediately when useSystemConfigStore switches from USD to CNY after mount', async () => {
+    useSystemConfigStore.setState((state) => ({
+      config: {
+        ...state.config,
+        currency: {
+          ...DEFAULT_CURRENCY_CONFIG,
+          quotaDisplayType: 'USD',
+          usdExchangeRate: 1,
+        },
+      },
+    }))
+
+    getUserQuotaDatesMock.mockResolvedValue({
+      success: true,
+      data: [
+        {
+          model_name: 'deepseek-v4.1-flash',
+          created_at: BASE_TS,
+          quota: 500_000,
+          count: 1,
+          token_used: 1000,
+        },
+      ],
+    })
+
+    const i18n = await createTestI18n('en')
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={client}>
+        <I18nextProvider i18n={i18n}>
+          <BrandModelsAnalytics />
+        </I18nextProvider>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('models-analytics-chart')).toBeInTheDocument()
+    })
+
+    const chartBox = screen.getByTestId('models-analytics-chart')
+    const getYAxisTexts = () =>
+      [...chartBox.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')]
+        .map((el) => el.textContent?.trim() ?? '')
+
+    expect(screen.getAllByText('$1').length).toBeGreaterThanOrEqual(1)
+    expect(getYAxisTexts()).toContain('$1')
+
+    act(() => {
+      configureCnyCurrency()
+    })
+
+    await waitFor(() => {
+      expect(screen.getAllByText('¥7').length).toBeGreaterThanOrEqual(1)
+    })
+
+    const updatedYTicks = getYAxisTexts()
+    expect(updatedYTicks).not.toContain('¥1')
+    expect(updatedYTicks.some((text) => text === '¥7' || text === '¥8')).toBe(true)
+    expect(updatedYTicks.every((text) => text.startsWith('¥'))).toBe(true)
   })
 
   it('gates Dashboard models section: non-admin mounts BrandModelsAnalytics without PerformanceOverview; admin preserves PerformanceOverview', async () => {

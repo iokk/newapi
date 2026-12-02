@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Area,
@@ -56,6 +56,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { computeTimeRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import {
   BRAND_MODEL_PALETTE,
@@ -154,6 +155,7 @@ export function BrandModelsAnalytics({
 }: BrandModelsAnalyticsProps) {
   const { t, i18n } = useTranslation()
   const user = useAuthStore((state) => state.auth.user)
+  const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const intlLocale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
 
   const [chartModeOverride, setChartModeOverride] =
@@ -208,33 +210,36 @@ export function BrandModelsAnalytics({
   )
 
   const otherLabel = t('Other')
-  const seriesData = useMemo(
-    () =>
-      buildModelSeriesData(
-        rawData,
-        granularity,
-        otherLabel,
-        BRAND_MODEL_PALETTE.length
-      ),
-    [granularity, otherLabel, rawData]
-  )
+  const seriesData = useMemo(() => {
+    void currencyConfig
+    return buildModelSeriesData(
+      rawData,
+      granularity,
+      otherLabel,
+      BRAND_MODEL_PALETTE.length
+    )
+  }, [currencyConfig, granularity, otherLabel, rawData])
 
   const topModels = useMemo(
     () => buildTopModelsSpendRanking(rawData, 6),
     [rawData]
   )
 
-  const formatYAxisTick = (value: number) => {
-    const { meta } = getCurrencyDisplay()
-    if (meta.kind === 'tokens') {
-      return formatCompactNumber(value, intlLocale)
-    }
-    return formatLocalCurrencyAmount(value, {
-      digitsLarge: 2,
-      digitsSmall: 4,
-      abbreviate: true,
-    })
-  }
+  const formatYAxisTick = useCallback(
+    (value: number) => {
+      void currencyConfig
+      const { meta } = getCurrencyDisplay()
+      if (meta.kind === 'tokens') {
+        return formatCompactNumber(value, intlLocale)
+      }
+      return formatLocalCurrencyAmount(value, {
+        digitsLarge: 2,
+        digitsSmall: 4,
+        abbreviate: true,
+      })
+    },
+    [currencyConfig, intlLocale]
+  )
 
   const tokenRows = useMemo(() => {
     const { ioTokens, cacheReadTokens, cacheCreationTokens, maxBarValue } =
@@ -559,6 +564,8 @@ export function BrandModelsAnalytics({
                   />
                   <Tooltip
                     cursor={{
+                      fill: 'var(--muted)',
+                      fillOpacity: 0.35,
                       stroke: 'var(--border)',
                       strokeWidth: 1,
                       strokeDasharray: '3 3',

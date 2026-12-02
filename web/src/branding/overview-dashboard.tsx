@@ -77,6 +77,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { computeTimeRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { BrandDashboardTabs } from './dashboard-tabs'
 import {
@@ -162,6 +163,7 @@ export function BrandOverviewDashboard() {
   const { t, i18n } = useTranslation()
   const intlLocale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   const user = useAuthStore((state) => state.auth.user)
+  const currencyConfig = useSystemConfigStore((state) => state.config.currency)
   const isAdmin = Boolean(user?.role && user.role >= ROLE.ADMIN)
   const isWalletVisible = useIsSidebarModuleVisible('/wallet')
   const {
@@ -275,16 +277,16 @@ export function BrandOverviewDashboard() {
     () => trendPoints.reduce((sum, pt) => sum + pt.requests, 0),
     [trendPoints]
   )
-  const chartTrendPoints = useMemo<OverviewChartPoint[]>(
-    () =>
-      trendPoints.map((pt) => ({
-        ...pt,
-        displayAmount: Number(quotaUnitsToDollars(pt.quota).toFixed(6)),
-      })),
-    [trendPoints]
-  )
+  const chartTrendPoints = useMemo<OverviewChartPoint[]>(() => {
+    void currencyConfig
+    return trendPoints.map((pt) => ({
+      ...pt,
+      displayAmount: Number(quotaUnitsToDollars(pt.quota).toFixed(6)),
+    }))
+  }, [currencyConfig, trendPoints])
   const formatYAxisTick = useCallback(
     (value: number) => {
+      void currencyConfig
       const { meta } = getCurrencyDisplay()
       if (meta.kind === 'tokens') {
         return formatCompactNumber(value, intlLocale)
@@ -295,7 +297,7 @@ export function BrandOverviewDashboard() {
         abbreviate: true,
       })
     },
-    [intlLocale]
+    [currencyConfig, intlLocale]
   )
 
   const healthState = useMemo(

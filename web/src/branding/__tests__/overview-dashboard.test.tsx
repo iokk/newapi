@@ -23,7 +23,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -193,6 +193,61 @@ describe('BrandOverviewDashboard & i18n keys', () => {
       ).toBeInTheDocument()
     })
     expect(screen.queryByTestId('overview-7d-chart')).not.toBeInTheDocument()
+  })
+
+  it('updates 7-day trend chart values reactively when useSystemConfigStore switches from USD to CNY after mount', async () => {
+    useSystemConfigStore.setState((state) => ({
+      config: {
+        ...state.config,
+        currency: {
+          ...DEFAULT_CURRENCY_CONFIG,
+          quotaDisplayType: 'USD',
+          usdExchangeRate: 1,
+        },
+      },
+    }))
+
+    const nowSec = Math.floor(Date.now() / 1000)
+    getUserQuotaDatesMock.mockResolvedValue({
+      success: true,
+      data: [{ created_at: nowSec - 3600, quota: 500_000, count: 5 }],
+    })
+
+    await renderOverview('en')
+
+    await waitFor(() => {
+      expect(screen.getByTestId('overview-7d-chart')).toBeInTheDocument()
+    })
+
+    const chartBox = screen.getByTestId('overview-7d-chart')
+    const getYAxisTexts = () =>
+      [...chartBox.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')]
+        .map((el) => el.textContent?.trim() ?? '')
+
+    expect(screen.getByText(/7-Day Total \$1 \(5 requests\)/)).toBeInTheDocument()
+    expect(getYAxisTexts()).toContain('$1')
+
+    act(() => {
+      useSystemConfigStore.setState((state) => ({
+        config: {
+          ...state.config,
+          currency: {
+            ...DEFAULT_CURRENCY_CONFIG,
+            quotaDisplayType: 'CNY',
+            usdExchangeRate: 7,
+          },
+        },
+      }))
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText(/7-Day Total ¥7 \(5 requests\)/)).toBeInTheDocument()
+    })
+
+    const updatedYTicks = getYAxisTexts()
+    expect(updatedYTicks).not.toContain('¥1')
+    expect(updatedYTicks.some((text) => text === '¥7' || text === '¥8')).toBe(true)
+    expect(updatedYTicks.every((text) => text.startsWith('¥'))).toBe(true)
   })
 
   it('keeps 100% key parity between zh.json and en.json and includes Top Up + models analytics keys', () => {

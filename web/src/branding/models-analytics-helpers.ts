@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { calculateDashboardStats, safeDivide } from '@/features/dashboard/lib'
 import type { QuotaDataItem } from '@/features/dashboard/types'
+import dayjs from '@/lib/dayjs'
 import { quotaUnitsToDollars } from '@/lib/format'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
 
@@ -86,6 +87,20 @@ export interface TopModelsSpendRanking {
 function normalizeModelName(raw?: string): string {
   const trimmed = raw?.trim()
   return trimmed || 'Unknown'
+}
+
+function formatBucketKey(
+  timestamp: number,
+  granularity: TimeGranularity
+): string {
+  const d = dayjs(timestamp * 1000)
+  if (granularity === 'hour') {
+    return d.format('YYYY-MM-DD HH:00')
+  }
+  if (granularity === 'week') {
+    return `${d.format('YYYY-MM-DD')} - ${d.add(6, 'day').format('YYYY-MM-DD')}`
+  }
+  return d.format('YYYY-MM-DD')
 }
 
 export function buildModelAnalyticsSummary(
@@ -157,7 +172,8 @@ export function buildModelSeriesData(
   >()
   const validRows: Array<{
     ts: number
-    timeKey: string
+    bucketKey: string
+    timeLabel: string
     model: string
     quota: number
   }> = []
@@ -180,7 +196,8 @@ export function buildModelSeriesData(
 
     validRows.push({
       ts,
-      timeKey: formatChartTime(ts, timeGranularity),
+      bucketKey: formatBucketKey(ts, timeGranularity),
+      timeLabel: formatChartTime(ts, timeGranularity),
       model,
       quota,
     })
@@ -242,19 +259,19 @@ export function buildModelSeriesData(
     const seriesKey = modelToSeriesKey.get(row.model)
     if (!seriesKey) continue
 
-    let bucket = bucketMap.get(row.timeKey)
+    let bucket = bucketMap.get(row.bucketKey)
     if (!bucket) {
       const initialRawQuotas: Record<string, number> = {}
       for (const s of series) {
         initialRawQuotas[s.key] = 0
       }
       bucket = {
-        time: row.timeKey,
+        time: row.timeLabel,
         minTs: row.ts,
         totalQuota: 0,
         rawQuotas: initialRawQuotas,
       }
-      bucketMap.set(row.timeKey, bucket)
+      bucketMap.set(row.bucketKey, bucket)
     } else if (row.ts < bucket.minTs) {
       bucket.minTs = row.ts
     }
