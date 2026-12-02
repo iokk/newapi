@@ -8039,6 +8039,16 @@
     "Latency: {{value}}s": "耗时: {{value}}s",
     "Charge: {{value}}": "扣费: {{value}}",
     "Category: {{title}} ({{code}})": "初步分类: {{title}} ({{code}})",
-    "Error summary: {{value}}": "错误摘要: {{value}}"
+    "Error summary: {{value}}": "错误摘要: {{value}}",
+    "Make your first request": "发起首次请求",
+    "Create an API key and connect your client in one click. Your usage and spend will appear here automatically.": "创建 API 密钥并一键配置客户端，发起首次请求后用量与消费将实时显示在此。",
+    "Copy cURL example": "复制 cURL 示例",
+    "7-Day Total {{quota}}": "近 7 日消耗 {{quota}}",
+    "Active API keys ready to use": "个启用中密钥",
+    "No active keys yet": "暂未创建密钥",
+    "No usage data in this time range": "此时间范围内暂无调用数据",
+    "API & Client Quick Setup": "接口与客户端接入",
+    "Ready": "服务正常",
+    "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.": "支持一键接入 Cursor、Claude Code、Cherry Studio、Chatbox 及 OpenAI / Anthropic SDK。"
   }
 }

@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { QUICK_CONNECT_URL, XSEEK_AGENT_URL } from '@/branding/brand-links'
 import {
-  ADMIN_CONSOLE_VIEW_ID,
   filterConsoleTopNavLinks,
   getSearchableNavGroups,
-  isAdminConsolePath,
   isUserSettingsPath,
   resolveUserSidebarView,
   USER_SETTINGS_PATHS,
@@ -95,7 +93,7 @@ describe('user-shell', () => {
     expect(isUserSettingsPath('/keys')).toBe(false)
   })
 
-  it('builds unified workspace + compact Admin entry (with System Settings badge) for admin users on /dashboard/overview', () => {
+  it('returns null for admin users so all admin menus stay flat on the left sidebar', () => {
     const adminGroup: NavGroup = {
       id: 'admin',
       title: 'Admin',
@@ -110,62 +108,15 @@ describe('user-shell', () => {
       ],
     }
     const rootGroups = [...createFullUserRootNavGroups(), adminGroup]
-    const resolved = resolveUserSidebarView(
-      '/dashboard/overview',
-      rootGroups,
-      true,
-      identityT
-    )
-
-    expect(resolved?.key).toBe('__root')
-    expect(resolved?.view).toBeNull()
-    expect(resolved?.navGroups).toHaveLength(2)
-    expect(resolved?.navGroups[0]?.id).toBe('workspace')
-    expect(resolved?.navGroups[1]?.id).toBe('admin')
-    expect(resolved?.navGroups[1]?.items.map((i) => i.title)).toEqual([
-      'Admin Console',
-      'System Settings',
-    ])
-    const sysSettings = resolved?.navGroups[1]?.items.find(
-      (i) => i.title === 'System Settings'
-    )
-    expect(sysSettings && 'badge' in sysSettings ? sysSettings.badge : null).toBe(
-      '2'
-    )
-  })
-
-  it('drills into admin-console view for admin routes with Back to Workspace parent', () => {
-    expect(isAdminConsolePath('/channels')).toBe(true)
-    expect(isAdminConsolePath('/models/metadata')).toBe(true)
-    expect(isAdminConsolePath('/dashboard/overview')).toBe(false)
-
-    const adminGroup: NavGroup = {
-      id: 'admin',
-      title: 'Admin',
-      items: [
-        { title: 'Channels', url: '/channels' },
-        { title: 'Users', url: '/users' },
-        { title: 'System Settings', url: '/system-settings/site' },
-      ],
-    }
-    const rootGroups = [...createFullUserRootNavGroups(), adminGroup]
-    const resolved = resolveUserSidebarView(
-      '/channels',
-      rootGroups,
-      true,
-      identityT
-    )
-
-    expect(resolved?.key).toBe(ADMIN_CONSOLE_VIEW_ID)
-    expect(resolved?.view?.parent).toEqual({
-      to: '/dashboard/overview',
-      label: 'Back to Workspace',
-    })
-    expect(resolved?.navGroups[0]?.items.map((i) => i.title)).toEqual([
-      'Channels',
-      'Users',
-      'System Settings',
-    ])
+    expect(
+      resolveUserSidebarView('/dashboard/overview', rootGroups, true, identityT)
+    ).toBeNull()
+    expect(
+      resolveUserSidebarView('/channels', rootGroups, true, identityT)
+    ).toBeNull()
+    expect(
+      resolveUserSidebarView('/profile', rootGroups, true, identityT)
+    ).toBeNull()
   })
 
   it('declutters console top nav to keep Pricing, Docs, and XSEEK Agent only', () => {
