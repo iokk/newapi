@@ -16,12 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ExternalLink,
-  ShieldCheck,
-} from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -53,15 +48,6 @@ export function BrandTelemetryBanner(props: { modelName: string }) {
           <ShieldCheck className='size-4 text-emerald-600 dark:text-emerald-400' />
           <span>{t('7-Day Real Production Telemetry')}</span>
         </div>
-        <a
-          href={data?.status_page || 'https://status.bozzii.com/'}
-          target='_blank'
-          rel='noopener noreferrer'
-          className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline-offset-4 hover:underline'
-        >
-          <span>{t('Live Status Page')}</span>
-          <ExternalLink className='size-3' />
-        </a>
       </div>
 
       <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>

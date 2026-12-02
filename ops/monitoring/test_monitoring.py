@@ -69,6 +69,8 @@ pub = ta.build_public_payload(
 )
 raw_pub = json.dumps(pub)
 assert "sk-" not in raw_pub and "heartbeat" not in raw_pub
+assert "status.bozzii.com" not in raw_pub
+assert "status_page" not in pub
 assert pub["models"]["claude-sonnet-5-5"]["canary"]["passed"] is True
 assert pub["models"]["claude-sonnet-5-5"]["canary"]["cache_hit_pct"] == 96.0
 

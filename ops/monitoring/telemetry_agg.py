@@ -155,7 +155,6 @@ def build_public_payload(pg_rows: list[dict], canary_state: dict | None) -> dict
     return {
         "generated_at": now_iso,
         "window_days": 7,
-        "status_page": "https://status.bozzii.com/",
         "integrity": (canary_state or {}).get("integrity") or {},
         "models": models_out,
     }

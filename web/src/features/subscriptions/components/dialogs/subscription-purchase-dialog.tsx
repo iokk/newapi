@@ -295,7 +295,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {/* CUSTOM(brand): echo integer bonus badge in checkout confirmation */}
               {bonusPct && (
                 <span className='rounded-md bg-green-500/12 px-1.5 py-0.5 text-[11px] font-medium text-green-700 dark:text-green-400'>
-                  加赠 {bonusPct}%
+                  {t('Bonus +{{percent}}%', { percent: bonusPct })}
                 </span>
               )}
             </span>
@@ -347,7 +347,9 @@ export function SubscriptionPurchaseDialog(props: Props) {
             insufficientBalance &&
             (hasAnyPayment ? (
               <p className='text-muted-foreground text-xs'>
-                {t('Insufficient balance')}，可直接使用下方在线支付
+                {t(
+                  'Insufficient balance — you can pay directly with online checkout below.'
+                )}
               </p>
             ) : (
               <Alert variant='destructive'>

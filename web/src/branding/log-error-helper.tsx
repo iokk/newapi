@@ -61,11 +61,11 @@ export function LogErrorDiagnosticCard({
 
   if (!isErrorUsageLog(log, other)) return null
 
-  const diagnosis = diagnoseLogError(log, other)
+  const diagnosis = diagnoseLogError(log, other, t)
   const copied = copiedText !== null
 
   const handleCopyReport = () => {
-    void copyToClipboard(buildSanitizedDiagnosticReport(log, other))
+    void copyToClipboard(buildSanitizedDiagnosticReport(log, other, t))
   }
 
   const handleContactClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -97,7 +97,9 @@ export function LogErrorDiagnosticCard({
               : 'border-border bg-background text-muted-foreground'
           )}
         >
-          {diagnosis.retryable ? '可退避重试' : '需修正配置'}
+          {diagnosis.retryable
+            ? t('Retry with backoff')
+            : t('Fix configuration')}
         </span>
       </div>
 
@@ -174,7 +176,7 @@ export function LogErrorQuickCopyButton({
 
   const handleClick = (event: React.MouseEvent) => {
     event.stopPropagation()
-    void copyToClipboard(buildSanitizedDiagnosticReport(log, other))
+    void copyToClipboard(buildSanitizedDiagnosticReport(log, other, t))
   }
 
   return (

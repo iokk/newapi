@@ -50,32 +50,70 @@ export function Turnstile({
   const onExpireRef = useRef(onExpire)
   onVerifyRef.current = onVerify
   onExpireRef.current = onExpire
-  // CUSTOM(brand): recover cleanly when Turnstile script fails to load (CSP / network / ad-block)
+  // CUSTOM(brand): recover cleanly when Turnstile script fails to load or stalls (CSP / network / ad-block)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [initializing, setInitializing] = useState(true)
   const [retryNonce, setRetryNonce] = useState(0)
+  const verifiedRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
     let widgetId: string | undefined
+    verifiedRef.current = false
     setLoadFailed(false)
+    setInitializing(true)
+
+    const failWidget = (removeScript = false) => {
+      if (cancelled || verifiedRef.current) return
+      if (removeScript) {
+        document.querySelector('#cf-turnstile')?.remove()
+      }
+      setInitializing(false)
+      setLoadFailed(true)
+      onExpireRef.current?.()
+    }
+
+    const readinessTimer = window.setTimeout(() => {
+      failWidget(true)
+    }, 9000)
+
+    const clearReadinessTimer = () => {
+      window.clearTimeout(readinessTimer)
+    }
 
     const render = () => {
       if (cancelled || !ref.current || !window.turnstile || widgetId) return
       try {
         widgetId = window.turnstile.render(ref.current, {
           sitekey: siteKey,
-          callback: (token: string) => onVerifyRef.current(token),
-          'error-callback': () => onExpireRef.current?.(),
-          'expired-callback': () => onExpireRef.current?.(),
+          callback: (token: string) => {
+            verifiedRef.current = true
+            clearReadinessTimer()
+            setInitializing(false)
+            onVerifyRef.current(token)
+          },
+          'error-callback': () => {
+            clearReadinessTimer()
+            failWidget(false)
+          },
+          'expired-callback': () => {
+            verifiedRef.current = false
+            onExpireRef.current?.()
+          },
         })
+        if (widgetId) {
+          clearReadinessTimer()
+          setInitializing(false)
+        }
       } catch {
-        setLoadFailed(true)
-        onExpireRef.current?.()
+        clearReadinessTimer()
+        failWidget(false)
       }
     }
 
     const cleanup = () => {
       cancelled = true
+      clearReadinessTimer()
       if (widgetId && window.turnstile?.remove) {
         try {
           window.turnstile.remove(widgetId)
@@ -96,11 +134,8 @@ export function Turnstile({
     if (existing) {
       const handleLoad = () => render()
       const handleError = () => {
-        existing.remove()
-        if (!cancelled) {
-          setLoadFailed(true)
-          onExpireRef.current?.()
-        }
+        clearReadinessTimer()
+        failWidget(true)
       }
       existing.addEventListener('load', handleLoad)
       existing.addEventListener('error', handleError)
@@ -119,11 +154,8 @@ export function Turnstile({
     s.defer = true
     const handleLoad = () => render()
     const handleError = () => {
-      s.remove()
-      if (!cancelled) {
-        setLoadFailed(true)
-        onExpireRef.current?.()
-      }
+      clearReadinessTimer()
+      failWidget(true)
     }
     s.addEventListener('load', handleLoad)
     s.addEventListener('error', handleError)
@@ -153,5 +185,14 @@ export function Turnstile({
     )
   }
 
-  return <div ref={ref} className={className} />
+  return (
+    <div className={className}>
+      {initializing && (
+        <p className='text-muted-foreground mb-1.5 text-xs' role='status'>
+          {t('Initializing human verification...')}
+        </p>
+      )}
+      <div ref={ref} />
+    </div>
+  )
 }

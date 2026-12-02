@@ -1,8 +1,7 @@
 package service
 
 import (
-	"net/url"
-	"strings"
+	"strings" // CUSTOM(brand): url parsing delegated to clientLinkHost
 )
 
 // The install scripts merge the downloaded config into the user's WorkBuddy
@@ -10,6 +9,7 @@ import (
 // They keep the guide's safety rules: byte backup first, downloaded entries
 // first, drop only entries whose url host is this site, keep everything else.
 
+// CUSTOM(brand): dedup both console and API hosts in WorkBuddy macOS/Linux installer
 const installShTemplate = `#!/bin/sh
 # {{HOST}} WorkBuddy one-step installer. Run in Terminal; nothing is sent anywhere.
 set -eu
@@ -42,7 +42,7 @@ function run(argv) {
     fs.copyItemAtPathToPathError(p, b, null)
     return b
   }
-  const host = '{{HOST}}'
+  const hosts = new Set(['{{HOST}}', '{{API_HOST}}'].filter(Boolean).map(s => s.toLowerCase()))
   const report = []
   for (const dir of targets) {
     const p = dir + '/models.json'
@@ -56,8 +56,9 @@ function run(argv) {
       const keep = oldArr.filter(m => {
         if (!m || typeof m.url !== 'string') return true
         // JXA has no URL constructor; take the authority segment and compare the host.
-        const h = (m.url.split('//')[1] || '').split(/[/?#]/)[0]
-        return h !== host && h !== host + ':80' && h !== host + ':443'
+        const h = (m.url.split('//')[1] || '').split(/[/?#]/)[0].toLowerCase()
+        const hNoPort = h.replace(/:(80|443)$/, '')
+        return !hosts.has(h) && !hosts.has(hNoPort)
       })
       const ids = new Set(fresh.map(m => m.id))
       if (keep.some(m => m && ids.has(m.id))) { report.push(dir + ': 已有同 id 的其他模型，未改动'); continue }
@@ -83,6 +84,7 @@ rm -f "$HOME/.newapi-new.json"
 echo "完成。请在 WorkBuddy 的模型列表里选择新模型。"
 `
 
+// CUSTOM(brand): dedup both console and API hosts in PowerShell installer with try/catch URL guard
 const installPs1Template = `# {{HOST}} WorkBuddy one-step installer. Paste into PowerShell; nothing is sent anywhere.
 $ErrorActionPreference = 'Stop'
 $w = (Get-Content "$HOME\.workbuddy\device-id","$HOME\.workbuddy-ai\device-id" -TotalCount 1 -ErrorAction SilentlyContinue | Select-Object -First 1)
@@ -96,7 +98,7 @@ if ($http -ne '200') { Get-Content "$HOME\.newapi-new.json" -TotalCount 1; Remov
 $dirs = @("$HOME\.workbuddy","$HOME\.workbuddy-ai") | Where-Object { Test-Path $_ }
 if (-not $dirs) { $dirs = @("$HOME\.workbuddy") }
 $fresh = [IO.File]::ReadAllText("$HOME\.newapi-new.json") | ConvertFrom-Json
-$host_ = '{{HOST}}'
+$hosts_ = @('{{HOST}}', '{{API_HOST}}') | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() }
 foreach ($dir in $dirs) {
   $p = Join-Path $dir 'models.json'
   $oldArr = $null
@@ -108,7 +110,7 @@ foreach ($dir in $dirs) {
     } catch { $oldArr = $null }
   }
   if ($oldArr -ne $null) {
-    $keep = @($oldArr | Where-Object { -not ($_.url -and ([Uri]::new($_.url).Host -eq $host_)) })
+    $keep = @($oldArr | Where-Object { $u = $_.url; if (-not $u) { $true } else { try { -not ($hosts_ -contains [Uri]::new([string]$u).Host.ToLowerInvariant()) } catch { $true } } })
     $ids = @{}; foreach ($m in $fresh) { $ids[$m.id] = $true }
     $conflict = $keep | Where-Object { $_.id -and $ids.ContainsKey($_.id) }
     if ($conflict) { echo "$dir: 已有同 id 的其他模型，未改动"; continue }
@@ -135,12 +137,10 @@ func ClientLinkInstallScript(target, base, code string) (string, error) {
 	if !clientLinkCodePattern.MatchString(code) {
 		return "", ErrClientLinkUnavailable
 	}
-	host := base
-	if u, err := url.Parse(base); err == nil && u.Host != "" {
-		host = u.Hostname()
-	}
+	host := clientLinkHost(base)
+	apiHost := clientLinkHost(ClientLinkAPIBase()) // CUSTOM(brand)
 	return strings.NewReplacer(
-		"{{BASE}}", base, "{{CODE}}", code, "{{HOST}}", host,
+		"{{BASE}}", base, "{{CODE}}", code, "{{HOST}}", host, "{{API_HOST}}", apiHost, // CUSTOM(brand)
 	).Replace(installShTemplate), nil
 }
 
@@ -149,11 +149,9 @@ func ClientLinkInstallScriptPS1(base, code string) (string, error) {
 	if !clientLinkCodePattern.MatchString(code) {
 		return "", ErrClientLinkUnavailable
 	}
-	host := base
-	if u, err := url.Parse(base); err == nil && u.Host != "" {
-		host = u.Hostname()
-	}
+	host := clientLinkHost(base)
+	apiHost := clientLinkHost(ClientLinkAPIBase()) // CUSTOM(brand)
 	return strings.NewReplacer(
-		"{{BASE}}", base, "{{CODE}}", code, "{{HOST}}", host,
+		"{{BASE}}", base, "{{CODE}}", code, "{{HOST}}", host, "{{API_HOST}}", apiHost, // CUSTOM(brand)
 	).Replace(installPs1Template), nil
 }

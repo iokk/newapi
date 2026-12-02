@@ -69,29 +69,32 @@ function resolveSupportTab(searchStr: string): SupportTab {
 }
 
 interface SupportMember {
-  name: string
-  role: string
-  scope: string
+  nameKey: string
+  roleKey: string
+  scopeKey: string
   avatar: string
 }
 
 const SUPPORT_TEAM: readonly SupportMember[] = [
   {
-    name: 'Jerry',
-    role: '大客户商务',
-    scope: '企业采购、定制方案、对公付款与开票对接',
+    nameKey: 'Jerry',
+    roleKey: 'Enterprise Sales',
+    scopeKey:
+      'Enterprise procurement, custom plans, corporate transfers & invoicing',
     avatar: '/brand/contact/jerry.webp',
   },
   {
-    name: 'Ming',
-    role: '用户运营',
-    scope: '产品更新通知、需求反馈收集与额度奖励发放',
+    nameKey: 'Ming',
+    roleKey: 'User Operations',
+    scopeKey:
+      'Product updates, feedback collection & credit reward distribution',
     avatar: '/brand/contact/ming.webp',
   },
   {
-    name: '小白',
-    role: '客户支持',
-    scope: '接口接入指导、报错定位与日常使用咨询',
+    nameKey: 'Xiaobai',
+    roleKey: 'Customer Support',
+    scopeKey:
+      'API integration guidance, error troubleshooting & daily usage support',
     avatar: '/brand/contact/xiaobai.webp',
   },
 ]
@@ -155,7 +158,9 @@ export function ContactSupportPage() {
     faqBody = (
       <div className='text-muted-foreground py-12 text-center text-sm'>
         {faqQuery.trim()
-          ? '未找到匹配问答，可切换至「联系客服」咨询专人支持。'
+          ? t(
+              'No matching FAQ entries found. Switch to Contact Support for direct assistance.'
+            )
           : t('No FAQ entries available')}
       </div>
     )
@@ -234,7 +239,7 @@ export function ContactSupportPage() {
               </div>
             </div>
             <span className='text-muted-foreground group-hover:text-foreground shrink-0 text-xs transition-colors'>
-              查看详情 →
+              {t('View details →')}
             </span>
           </button>
         ))}
@@ -249,13 +254,14 @@ export function ContactSupportPage() {
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           <TabsList className='h-8'>
             <TabsTrigger value='contact' className='h-7 px-3 text-xs'>
-              联系客服
+              {t('Contact Support')}
             </TabsTrigger>
             <TabsTrigger value='faq' className='h-7 px-3 text-xs'>
-              常见问答{faqItems.length > 0 ? ` (${faqItems.length})` : ''}
+              {t('FAQ')}
+              {faqItems.length > 0 ? ` (${faqItems.length})` : ''}
             </TabsTrigger>
             <TabsTrigger value='announcements' className='h-7 px-3 text-xs'>
-              平台公告
+              {t('Platform Announcements')}
               {announcementItems.length > 0
                 ? ` (${announcementItems.length})`
                 : ''}
@@ -276,14 +282,16 @@ export function ContactSupportPage() {
                         className='text-muted-foreground size-3.5'
                         aria-hidden='true'
                       />
-                      <span>高频问题自助速查</span>
+                      <span>{t('Quick Self-Service FAQ')}</span>
                     </div>
                     <button
                       type='button'
                       onClick={() => handleTabChange('faq')}
                       className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
                     >
-                      查看全部 {faqItems.length} 条问答
+                      {t('View all {{count}} FAQs', {
+                        count: faqItems.length,
+                      })}
                       <ChevronRight className='size-3.5' />
                     </button>
                   </div>
@@ -313,14 +321,20 @@ export function ContactSupportPage() {
                     <span>{t('Service notices and feedback rewards')}</span>
                   </div>
                   <p className='text-muted-foreground max-w-2xl text-sm leading-relaxed'>
-                    我们将在各官方渠道第一时间推送服务消息与维护通知，并同步在「平台公告」发布提醒，请留意关注。如遇到问题或有任何建议，欢迎通过任意渠道联系或发送邮件反馈与投诉。
+                    {t(
+                      'We publish service updates and maintenance notices across official channels and Platform Announcements. Reach out anytime via any channel below for questions or feedback.'
+                    )}
                   </p>
                   <p className='text-foreground flex items-center gap-1.5 text-sm font-medium'>
                     <Gift
                       className='text-primary size-4 shrink-0'
                       aria-hidden='true'
                     />
-                    <span>经核实的有效客户反馈，我们将为您发放账户额度奖励。</span>
+                    <span>
+                      {t(
+                        'Verified customer feedback is rewarded with account credits.'
+                      )}
+                    </span>
                   </p>
                 </div>
                 <Link
@@ -346,42 +360,48 @@ export function ContactSupportPage() {
                     id='contact-team-heading'
                     className='text-base font-semibold tracking-tight text-balance'
                   >
-                    服务团队
+                    {t('Support Team')}
                   </h2>
                   <p className='text-muted-foreground text-sm'>
-                    商务合作、运营反馈与技术排障均有专人跟进
+                    {t(
+                      'Dedicated specialists for sales, operations, and technical troubleshooting'
+                    )}
                   </p>
                 </div>
 
                 <div className='grid gap-4 sm:grid-cols-3'>
-                  {SUPPORT_TEAM.map((member) => (
-                    <div
-                      key={member.name}
-                      className='bg-card flex items-start gap-3.5 rounded-xl border p-4'
-                    >
-                      <img
-                        src={member.avatar}
-                        alt={`${member.name} - ${member.role}`}
-                        width={52}
-                        height={52}
-                        decoding='async'
-                        className='bg-muted size-[52px] shrink-0 rounded-full border object-cover'
-                      />
-                      <div className='min-w-0 space-y-1'>
-                        <div className='flex flex-wrap items-center gap-2'>
-                          <h3 className='text-sm font-semibold'>
-                            {member.name}
-                          </h3>
-                          <span className='bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs font-medium'>
-                            {member.role}
-                          </span>
+                  {SUPPORT_TEAM.map((member) => {
+                    const memberName = t(member.nameKey)
+                    const memberRole = t(member.roleKey)
+                    return (
+                      <div
+                        key={member.nameKey}
+                        className='bg-card flex items-start gap-3.5 rounded-xl border p-4'
+                      >
+                        <img
+                          src={member.avatar}
+                          alt={`${memberName} - ${memberRole}`}
+                          width={52}
+                          height={52}
+                          decoding='async'
+                          className='bg-muted size-[52px] shrink-0 rounded-full border object-cover'
+                        />
+                        <div className='min-w-0 space-y-1'>
+                          <div className='flex flex-wrap items-center gap-2'>
+                            <h3 className='text-sm font-semibold'>
+                              {memberName}
+                            </h3>
+                            <span className='bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-xs font-medium'>
+                              {memberRole}
+                            </span>
+                          </div>
+                          <p className='text-muted-foreground text-xs leading-relaxed'>
+                            {t(member.scopeKey)}
+                          </p>
                         </div>
-                        <p className='text-muted-foreground text-xs leading-relaxed'>
-                          {member.scope}
-                        </p>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </section>
 
@@ -395,10 +415,12 @@ export function ContactSupportPage() {
                     id='contact-channels-heading'
                     className='text-base font-semibold tracking-tight text-balance'
                   >
-                    联系方式
+                    {t('Contact Channels')}
                   </h2>
                   <p className='text-muted-foreground text-sm'>
-                    扫码添加微信或飞书，或直接发送邮件进行咨询、故障排查与投诉反馈
+                    {t(
+                      'Scan to connect on WeChat or Feishu, or email us for inquiries, troubleshooting, and feedback'
+                    )}
                   </p>
                 </div>
 
@@ -411,15 +433,17 @@ export function ContactSupportPage() {
                           className='text-muted-foreground size-4 shrink-0'
                           aria-hidden='true'
                         />
-                        <span>微信使用咨询与故障排查</span>
+                        <span>{t('WeChat Usage & Troubleshooting')}</span>
                       </h3>
                       <p className='text-muted-foreground text-xs leading-relaxed'>
-                        扫码添加专属客服微信，支持日常接入咨询、故障快速排查与产品建议反馈。
+                        {t(
+                          'Scan to add our dedicated WeChat support for onboarding help, rapid troubleshooting, and product feedback.'
+                        )}
                       </p>
                     </div>
                     <img
                       src='/brand/contact/wechat-qr.webp'
-                      alt='铂子 AI 微信客服二维码'
+                      alt={t('Bozzii AI WeChat Support QR Code')}
                       width={136}
                       height={202}
                       loading='lazy'
@@ -433,10 +457,12 @@ export function ContactSupportPage() {
                     <div className='space-y-3'>
                       <div className='space-y-1.5'>
                         <h3 className='text-sm font-semibold'>
-                          飞书商务与企业支持
+                          {t('Feishu Sales & Enterprise Support')}
                         </h3>
                         <p className='text-muted-foreground text-xs leading-relaxed'>
-                          企业接入、对公采购、开票及高优先级排障，可扫码或点击直连原有飞书通道。
+                          {t(
+                            'For enterprise onboarding, corporate billing, invoicing, and priority troubleshooting, scan or open Feishu directly.'
+                          )}
                         </p>
                       </div>
                       <a
@@ -448,13 +474,13 @@ export function ContactSupportPage() {
                           'w-fit'
                         )}
                       >
-                        打开飞书直连
+                        {t('Open Feishu Support')}
                         <ExternalLink className='size-3.5' aria-hidden='true' />
                       </a>
                     </div>
                     <img
                       src='/brand/contact/feishu-qr.webp'
-                      alt='铂子 AI 飞书联系二维码'
+                      alt={t('Bozzii AI Feishu Contact QR Code')}
                       width={136}
                       height={167}
                       loading='lazy'
@@ -472,15 +498,19 @@ export function ContactSupportPage() {
                         className='text-muted-foreground size-4 shrink-0'
                         aria-hidden='true'
                       />
-                      <span>官方邮箱（商务合作 · 客户反馈 · 投诉建议）</span>
+                      <span>
+                        {t('Official Email (Sales · Feedback · Complaints)')}
+                      </span>
                     </h3>
                     <p className='text-muted-foreground text-xs leading-relaxed'>
-                      普通咨询与投诉邮件将在 2 个工作日内由专人跟进回复；附带日志脱敏排障摘要可大幅缩短处理时间。
+                      {t(
+                        'General inquiries and complaints are answered within 2 business days; attaching a sanitized log report speeds up resolution.'
+                      )}
                     </p>
                   </div>
                   <div className='flex flex-wrap items-center gap-2'>
                     <a
-                      href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('[Bozzii AI 反馈与排查] ')}`}
+                      href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('[Bozzii AI Feedback & Support] '))}`}
                       className={cn(
                         buttonVariants({ variant: 'outline', size: 'sm' }),
                         'font-mono text-xs'
@@ -520,30 +550,37 @@ export function ContactSupportPage() {
                   id='contact-checklist-heading'
                   className='text-sm font-semibold text-balance'
                 >
-                  提交故障排查建议附带信息
+                  {t('Helpful Details for Troubleshooting')}
                 </h2>
                 <p className='text-muted-foreground mt-1 text-xs'>
-                  在「使用日志」点击任意报错记录即可一键复制已自动脱敏的排障摘要（不会包含您的
-                  API Key 或对话正文）：
+                  {t(
+                    'Click any failed entry in Usage Logs to copy a sanitized diagnostic summary (never includes your API Key or message content):'
+                  )}
                 </p>
                 <ol className='text-muted-foreground mt-3 grid gap-2 text-xs sm:grid-cols-3'>
                   <li className='bg-card rounded-lg border px-3 py-2.5'>
                     <span className='text-foreground font-medium'>
                       1. Request ID
                     </span>
-                    <p className='mt-0.5'>用于精确检索网关链路与上游响应记录</p>
+                    <p className='mt-0.5'>
+                      {t('Used to locate gateway routing and upstream logs')}
+                    </p>
                   </li>
                   <li className='bg-card rounded-lg border px-3 py-2.5'>
                     <span className='text-foreground font-medium'>
-                      2. 时间与模型名
+                      {t('2. Time & Model Name')}
                     </span>
-                    <p className='mt-0.5'>报错发生时间及调用的 Model ID</p>
+                    <p className='mt-0.5'>
+                      {t('Error timestamp and invoked Model ID')}
+                    </p>
                   </li>
                   <li className='bg-card rounded-lg border px-3 py-2.5'>
                     <span className='text-foreground font-medium'>
-                      3. 报错摘要与客户端
+                      {t('3. Error Summary & Client')}
                     </span>
-                    <p className='mt-0.5'>HTTP 状态码、错误提示及使用的 SDK/工具</p>
+                    <p className='mt-0.5'>
+                      {t('HTTP status code, error message, and SDK/tool used')}
+                    </p>
                   </li>
                 </ol>
               </section>
@@ -555,10 +592,12 @@ export function ContactSupportPage() {
               <div className='flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
                 <div className='space-y-0.5'>
                   <h2 className='text-base font-semibold tracking-tight'>
-                    常见问答
+                    {t('FAQ')}
                   </h2>
                   <p className='text-muted-foreground text-xs'>
-                    计费规则、额度有效期、协议接入、限流与异常排查自助说明
+                    {t(
+                      'Billing rules, credit validity, protocol setup, rate limits, and troubleshooting'
+                    )}
                   </p>
                 </div>
                 <div className='relative w-full sm:w-64'>
@@ -569,7 +608,9 @@ export function ContactSupportPage() {
                   <Input
                     value={faqQuery}
                     onChange={(e) => setFaqQuery(e.target.value)}
-                    placeholder='搜索关键词（如 429、退款、缓存）'
+                    placeholder={t(
+                      'Search keywords (e.g. 429, refund, cache)'
+                    )}
                     className='h-8 pl-8 text-xs'
                   />
                 </div>
@@ -583,10 +624,12 @@ export function ContactSupportPage() {
             <section className='space-y-4'>
               <div className='space-y-0.5'>
                 <h2 className='text-base font-semibold tracking-tight'>
-                  平台公告
+                  {t('Platform Announcements')}
                 </h2>
                 <p className='text-muted-foreground text-xs'>
-                  最新模型上线、线路维护、产品更新与活动通知归档
+                  {t(
+                    'Archive of new model launches, route maintenance, product updates, and promotions'
+                  )}
                 </p>
               </div>
 
