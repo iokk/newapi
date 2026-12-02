@@ -8049,6 +8049,21 @@
     "No usage data in this time range": "No usage data in this time range",
     "API & Client Quick Setup": "API & Client Quick Setup",
     "Ready": "Ready",
-    "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.": "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs."
+    "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.": "Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.",
+    "Top Up": "Top Up",
+    "Total Spend": "Total Spend",
+    "Cache Hit Rate": "Cache Hit Rate",
+    "Avg RPM / TPM": "Avg RPM / TPM",
+    "Model Usage Trend": "Model Usage Trend",
+    "Line": "Line",
+    "Stacked Bar": "Stacked Bar",
+    "Top Models by Spend": "Top Models by Spend",
+    "Token & Cache Breakdown": "Token & Cache Breakdown",
+    "Input & Output": "Input & Output",
+    "Cache Read Share": "Cache Read Share",
+    "No model spend recorded yet": "No model spend recorded yet",
+    "Failed to load usage data": "Failed to load usage data",
+    "Calls: {{count}}": "{{count}} requests",
+    "Top {{count}} models + Other": "Top {{count}} active models + Other"
   }
 }
