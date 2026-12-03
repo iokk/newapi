@@ -30,11 +30,11 @@ import type {
   TopNavLink,
 } from '@/components/layout/types'
 
-export const USER_SETTINGS_PATHS = ['/profile', '/security', '/contact'] as const
+export const USER_SETTINGS_PATHS = ['/profile', '/security'] as const
 
 export const USER_SETTINGS_VIEW_ID = 'user-settings'
 
-const USER_SETTINGS_PATH_PATTERN = /^\/(profile|security|contact)(\/|$)/
+const USER_SETTINGS_PATH_PATTERN = /^\/(profile|security)(\/|$)/
 
 const ROOT_VIEW_KEY = '__root'
 
@@ -196,10 +196,18 @@ export function resolveUserSidebarView(
   )
   if (firstVisibleSettingsUrl) {
     workspaceItems.push({
-      title: t('Settings & Support'),
+      title: t('Settings'),
       url: firstVisibleSettingsUrl,
       activeUrls: [...USER_SETTINGS_PATHS],
       icon: Settings,
+    })
+  }
+
+  if (visibleUrls.has('/contact')) {
+    workspaceItems.push({
+      title: t('Contact Support'),
+      url: '/contact',
+      icon: Headset,
     })
   }
 
