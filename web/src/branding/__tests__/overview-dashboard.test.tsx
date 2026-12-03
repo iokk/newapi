@@ -23,7 +23,14 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -43,6 +50,14 @@ const getApiKeysMock = vi.fn()
 const getUserModelsMock = vi.fn()
 const getSelfSubscriptionFullMock = vi.fn()
 const getUserQuotaDatesMock = vi.fn()
+const copyToClipboardMock = vi.fn()
+
+vi.mock('@/hooks/use-copy-to-clipboard', () => ({
+  useCopyToClipboard: () => ({
+    copied: false,
+    copyToClipboard: (...args: unknown[]) => copyToClipboardMock(...args),
+  }),
+}))
 
 vi.mock('@/features/keys/api', () => ({
   getApiKeys: (...args: unknown[]) => getApiKeysMock(...args),
@@ -83,6 +98,7 @@ async function renderOverview(lng: 'en' | 'zhCN') {
     SidebarModulesAdmin: '',
     announcements_enabled: false,
     uptime_kuma_enabled: false,
+    api_info: [{ url: 'https://api.bozzii.com/v1', description: 'Primary' }],
   })
 
   function OverviewHarness() {
@@ -107,15 +123,16 @@ describe('BrandOverviewDashboard & i18n keys', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       width: 480,
-      height: 144,
+      height: 160,
       top: 0,
       left: 0,
       right: 480,
-      bottom: 144,
+      bottom: 160,
       x: 0,
       y: 0,
       toJSON: () => ({}),
     } as DOMRect)
+    copyToClipboardMock.mockResolvedValue(true)
     useSystemConfigStore.setState((state) => ({
       config: {
         ...state.config,
@@ -141,7 +158,13 @@ describe('BrandOverviewDashboard & i18n keys', () => {
     })
     getUserModelsMock.mockResolvedValue({
       success: true,
-      data: ['deepseek-v4.1-flash'],
+      data: [
+        'zeta-niche-model',
+        'claude-sonnet-4-5',
+        'gpt-5.4',
+        'deepseek-v4.1-flash',
+        'gemini-2.5-pro',
+      ],
     })
     getSelfSubscriptionFullMock.mockResolvedValue({
       success: true,
@@ -154,6 +177,48 @@ describe('BrandOverviewDashboard & i18n keys', () => {
     vi.clearAllMocks()
     useAuthStore.getState().auth.reset()
     useSystemConfigStore.setState(useSystemConfigStore.getInitialState(), true)
+  })
+
+  it('renders 8+4 full-width workbench, dual-protocol Base URLs, and flagship model click-to-copy', async () => {
+    getUserQuotaDatesMock.mockResolvedValue({
+      success: true,
+      data: [],
+    })
+
+    await renderOverview('en')
+
+    const workbenchGrid = await screen.findByTestId('overview-workbench-grid')
+    expect(workbenchGrid.className).toContain('xl:grid-cols-12')
+    expect(screen.queryByText('Make your first request')).not.toBeInTheDocument()
+    expect(screen.queryByText('Setup guide')).not.toBeInTheDocument()
+
+    // Dual-protocol Base URLs (/v1 for OpenAI, root for Anthropic)
+    expect(screen.getByTestId('overview-openai-base-url')).toHaveTextContent(
+      'https://api.bozzii.com/v1'
+    )
+    expect(screen.getByTestId('overview-anthropic-base-url')).toHaveTextContent(
+      'https://api.bozzii.com'
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy OpenAI Base URL' }))
+    await waitFor(() => {
+      expect(copyToClipboardMock).toHaveBeenCalledWith(
+        'https://api.bozzii.com/v1'
+      )
+    })
+
+    // Flagship models grid prioritizes claude/gpt/deepseek/gemini and copies exact model ID
+    const modelsGrid = await screen.findByTestId('overview-flagship-models')
+    const modelButtons = [...modelsGrid.querySelectorAll('button')]
+    expect(modelButtons[0]).toHaveTextContent('claude-sonnet-4-5')
+    expect(modelButtons[1]).toHaveTextContent('gpt-5.4')
+    expect(modelButtons[2]).toHaveTextContent('deepseek-v4.1-flash')
+    expect(modelButtons[3]).toHaveTextContent('gemini-2.5-pro')
+
+    fireEvent.click(modelButtons[0])
+    await waitFor(() => {
+      expect(copyToClipboardMock).toHaveBeenCalledWith('claude-sonnet-4-5')
+    })
   })
 
   it('renders 充值 for Top Up in zhCN and renders Recharts SVG for non-zero 7-day data', async () => {
@@ -221,10 +286,15 @@ describe('BrandOverviewDashboard & i18n keys', () => {
 
     const chartBox = screen.getByTestId('overview-7d-chart')
     const getYAxisTexts = () =>
-      [...chartBox.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')]
-        .map((el) => el.textContent?.trim() ?? '')
+      [
+        ...chartBox.querySelectorAll(
+          '.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value'
+        ),
+      ].map((el) => el.textContent?.trim() ?? '')
 
-    expect(screen.getByText(/7-Day Total \$1 \(5 requests\)/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/7-Day Total \$1 \(5 requests\)/)
+    ).toBeInTheDocument()
     expect(getYAxisTexts()).toContain('$1')
 
     act(() => {
@@ -241,12 +311,16 @@ describe('BrandOverviewDashboard & i18n keys', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByText(/7-Day Total ¥7 \(5 requests\)/)).toBeInTheDocument()
+      expect(
+        screen.getByText(/7-Day Total ¥7 \(5 requests\)/)
+      ).toBeInTheDocument()
     })
 
     const updatedYTicks = getYAxisTexts()
     expect(updatedYTicks).not.toContain('¥1')
-    expect(updatedYTicks.some((text) => text === '¥7' || text === '¥8')).toBe(true)
+    expect(updatedYTicks.some((text) => text === '¥7' || text === '¥8')).toBe(
+      true
+    )
     expect(updatedYTicks.every((text) => text.startsWith('¥'))).toBe(true)
   })
 

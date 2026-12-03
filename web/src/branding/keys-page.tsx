@@ -34,6 +34,7 @@ export function BrandKeysPage() {
       ? status.server_address.trim()
       : ''
   const baseUrl = normalizeOverviewBaseUrl(primaryApiUrl || serverAddress)
+  const openAiBaseUrl = `${baseUrl}/v1`
 
   return (
     <ApiKeysProvider>
@@ -53,14 +54,17 @@ export function BrandKeysPage() {
                   />
                   {t('API Endpoint')}
                 </span>
+                <span className='bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px] font-medium'>
+                  {t('OpenAI / Universal')}
+                </span>
                 <code className='text-foreground max-w-full truncate font-mono text-xs select-all'>
-                  {baseUrl}
+                  {openAiBaseUrl}
                 </code>
                 <CopyButton
-                  value={baseUrl}
+                  value={openAiBaseUrl}
                   size='sm'
                   tooltip={t('Copy API URL')}
-                  aria-label={`${t('Copy API URL')}: ${baseUrl}`}
+                  aria-label={`${t('Copy API URL')}: ${openAiBaseUrl}`}
                 />
                 <span className='text-muted-foreground hidden text-xs md:inline'>
                   ·{' '}

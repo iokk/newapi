@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { Link } from '@tanstack/react-router' // CUSTOM(brand)
+import { Bell } from 'lucide-react' // CUSTOM(brand)
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -311,16 +313,7 @@ export function Wallet(props: WalletProps) {
                   >
                     {t('Pay-as-you-go Top Up')}
                   </Button>
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    className='text-muted-foreground hover:text-foreground h-8 text-xs'
-                    onClick={() =>
-                      scrollToWalletSection('wallet-redeem', 'redemption-code')
-                    }
-                  >
-                    {t('Redeem')}
-                  </Button>
+                  {/* CUSTOM(brand): deduplicate Redeem/Order History CTAs and add Balance Alert shortcut */}
                   <Button
                     variant='ghost'
                     size='sm'
@@ -328,6 +321,15 @@ export function Wallet(props: WalletProps) {
                     onClick={() => setBillingDialogOpen(true)}
                   >
                     {t('Order History')}
+                  </Button>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    className='text-muted-foreground hover:text-foreground h-8 gap-1 text-xs'
+                    render={<Link to='/profile' />}
+                  >
+                    <Bell className='size-3.5' aria-hidden='true' />
+                    {t('Balance Alert')}
                   </Button>
                 </>
               }
@@ -362,7 +364,6 @@ export function Wallet(props: WalletProps) {
                 currencyPrefix={currency?.quotaDisplayType === 'CNY' ? '¥' : ''}
                 collapseCustomAmount
                 compactLayout
-                onOpenBilling={() => setBillingDialogOpen(true)}
                 creemProducts={topupInfo?.creem_products}
                 enableCreemTopup={topupInfo?.enable_creem_topup}
                 onCreemProductSelect={handleCreemProductSelect}

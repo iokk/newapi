@@ -1,0 +1,296 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+*/
+import { useQuery } from '@tanstack/react-query'
+import { ArrowUpRight, KeyRound, Sparkles } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { CopyButton } from '@/components/copy-button'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import type { SystemStatus } from '@/features/auth/types'
+import type { ApiInfoItem } from '@/features/dashboard/types'
+import type { ApiKey } from '@/features/keys/types'
+import { getUserModels } from '@/lib/api'
+import { readCachedStatus, STATUS_QUERY_KEY } from '@/lib/status-query'
+import { cn } from '@/lib/utils'
+
+import { normalizeOverviewBaseUrl } from './overview-helpers'
+
+type ExtraClientTarget = 'cursor' | 'cherry-studio'
+
+const FLAGSHIP_MODELS: readonly string[] = [
+  'deepseek-v4.1-flash',
+  'glm-5.3-flash',
+  'claude-opus-5-5',
+  'gpt-5.4',
+]
+
+const PLACEHOLDER_API_KEY = 'sk-your-api-key'
+
+function pickRecommendedModels(available?: string[] | null): string[] {
+  if (!Array.isArray(available) || available.length === 0) {
+    return [...FLAGSHIP_MODELS]
+  }
+  const availableSet = new Set(available)
+  const picked: string[] = []
+  for (const model of FLAGSHIP_MODELS) {
+    if (availableSet.has(model)) {
+      picked.push(model)
+    }
+  }
+  for (const model of available) {
+    if (picked.length >= 4) break
+    if (!picked.includes(model)) {
+      picked.push(model)
+    }
+  }
+  return picked.length > 0 ? picked : [...FLAGSHIP_MODELS]
+}
+
+function resolveOpenAiBaseUrl(status?: SystemStatus | null): string {
+  const apiInfo =
+    status?.api_info_enabled !== false && Array.isArray(status?.api_info)
+      ? (status.api_info as ApiInfoItem[])
+      : []
+  const primaryApiUrl = apiInfo.find((item) => item?.url?.trim())?.url?.trim()
+  const serverAddress =
+    typeof status?.server_address === 'string'
+      ? status.server_address.trim()
+      : ''
+  const baseUrl = normalizeOverviewBaseUrl(primaryApiUrl || serverAddress)
+  return `${baseUrl}/v1`
+}
+
+export function BrandClientConfigExtra({ tokenId }: { tokenId: number }) {
+  const { t } = useTranslation()
+  const [activeClient, setActiveClient] = useState<ExtraClientTarget>('cursor')
+
+  // Subscribe to cached status & client API keys without issuing duplicate requests
+  const statusQuery = useQuery<SystemStatus | null>({
+    queryKey: STATUS_QUERY_KEY,
+    queryFn: () => null,
+    enabled: false,
+    placeholderData: () => (readCachedStatus() as SystemStatus | null) ?? null,
+  })
+  const keysQuery = useQuery<ApiKey[]>({
+    queryKey: ['client-link', 'api-keys'],
+    queryFn: () => [],
+    enabled: false,
+  })
+  const modelsQuery = useQuery<string[]>({
+    queryKey: ['user-models'],
+    queryFn: async () => {
+      try {
+        const res = await getUserModels()
+        return Array.isArray(res?.data) ? res.data : []
+      } catch {
+        return []
+      }
+    },
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+  const openAiBaseUrl = useMemo(
+    () => resolveOpenAiBaseUrl(statusQuery.data),
+    [statusQuery.data]
+  )
+
+  const selectedKey = useMemo(() => {
+    if (tokenId <= 0) return undefined
+    return keysQuery.data?.find((item) => item.id === tokenId)
+  }, [keysQuery.data, tokenId])
+
+  const displayKey = selectedKey?.key || PLACEHOLDER_API_KEY
+  const recommendedModels = useMemo(
+    () => pickRecommendedModels(modelsQuery.data),
+    [modelsQuery.data]
+  )
+
+  const clientTabs: { id: ExtraClientTarget; label: string }[] = [
+    { id: 'cursor', label: 'Cursor' },
+    { id: 'cherry-studio', label: t('Cherry Studio / Universal') },
+  ]
+
+  return (
+    <section
+      aria-label={t('OpenAI-Compatible Clients')}
+      className='bg-card mt-6 rounded-xl border p-4 sm:p-5'
+    >
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <div className='space-y-0.5'>
+          <div className='flex items-center gap-2'>
+            <Sparkles
+              className='text-primary size-4 shrink-0'
+              aria-hidden='true'
+            />
+            <h2 className='text-sm font-semibold'>
+              {t('Cursor & Cherry Studio (OpenAI Compatible)')}
+            </h2>
+          </div>
+          <p className='text-muted-foreground text-xs'>
+            {t(
+              '3-step manual setup for Cursor, Cherry Studio, and any OpenAI-compatible client.'
+            )}
+          </p>
+        </div>
+
+        <div
+          role='group'
+          aria-label={t('OpenAI-Compatible Clients')}
+          className='bg-muted inline-flex rounded-lg p-0.5'
+        >
+          {clientTabs.map((tab) => {
+            const isActive = activeClient === tab.id
+            return (
+              <Button
+                key={tab.id}
+                type='button'
+                size='sm'
+                variant={isActive ? 'default' : 'ghost'}
+                aria-pressed={isActive}
+                onClick={() => setActiveClient(tab.id)}
+                className='h-7 px-3 text-xs'
+              >
+                {tab.label}
+              </Button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className='mt-4 grid gap-3'>
+        {/* Step 1: Base URL */}
+        <div className='bg-muted/35 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5'>
+          <div className='min-w-0 space-y-1'>
+            <div className='flex items-center gap-2'>
+              <Badge variant='secondary' className='h-5 px-1.5 text-[10px]'>
+                1
+              </Badge>
+              <span className='text-xs font-medium'>
+                {t('Base URL (OpenAI Compatible)')}
+              </span>
+            </div>
+            <code className='text-foreground block truncate font-mono text-xs select-all'>
+              {openAiBaseUrl}
+            </code>
+          </div>
+          <CopyButton
+            value={openAiBaseUrl}
+            variant='outline'
+            size='sm'
+            tooltip={t('Copy OpenAI Base URL')}
+            aria-label={`${t('Copy OpenAI Base URL')}: ${openAiBaseUrl}`}
+          />
+        </div>
+
+        {/* Step 2: API Key */}
+        <div className='bg-muted/35 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5'>
+          <div className='min-w-0 space-y-1'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <Badge variant='secondary' className='h-5 px-1.5 text-[10px]'>
+                2
+              </Badge>
+              <span className='text-xs font-medium'>{t('API Key')}</span>
+              {selectedKey && (
+                <Badge variant='outline' className='h-5 text-[10px]'>
+                  {selectedKey.name}
+                </Badge>
+              )}
+            </div>
+            <code className='text-foreground block truncate font-mono text-xs select-all'>
+              {displayKey}
+            </code>
+          </div>
+          <div className='flex items-center gap-2'>
+            <CopyButton
+              value={displayKey}
+              variant='outline'
+              size='sm'
+              tooltip={t('Copy API Key')}
+              aria-label={`${t('Copy API Key')}: ${displayKey}`}
+            />
+            {!selectedKey && (
+              <a
+                href='/keys'
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'sm' }),
+                  'h-8 gap-1 text-xs'
+                )}
+              >
+                <KeyRound className='size-3.5' aria-hidden='true' />
+                {t('Manage API Keys')}
+                <ArrowUpRight className='size-3 opacity-70' aria-hidden='true' />
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Step 3: Recommended Models + Setup Instructions */}
+        <div className='bg-muted/35 space-y-2.5 rounded-lg border px-3.5 py-2.5'>
+          <div className='flex items-center gap-2'>
+            <Badge variant='secondary' className='h-5 px-1.5 text-[10px]'>
+              3
+            </Badge>
+            <span className='text-xs font-medium'>
+              {t('Recommended Model IDs')}
+            </span>
+          </div>
+
+          <div className='flex flex-wrap gap-1.5'>
+            {recommendedModels.map((model) => (
+              <CopyButton
+                key={model}
+                value={model}
+                variant='outline'
+                size='sm'
+                className='h-7 gap-1.5 font-mono text-xs'
+                tooltip={t('Copy model ID')}
+                aria-label={`${t('Copy model ID')}: ${model}`}
+              >
+                {model}
+              </CopyButton>
+            ))}
+          </div>
+
+          <div className='text-muted-foreground space-y-1 border-t pt-2 text-xs leading-relaxed'>
+            {activeClient === 'cursor' ? (
+              <>
+                <p>
+                  {t(
+                    'Cursor: Settings → Models → Override OpenAI Base URL, then paste the Base URL above.'
+                  )}
+                </p>
+                <p>
+                  {t(
+                    'Paste your API Key into OpenAI API Key, click Verify, and add any model ID above.'
+                  )}
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  {t(
+                    'Cherry Studio: Settings → Model Services → Add OpenAI-compatible provider.'
+                  )}
+                </p>
+                <p>
+                  {t(
+                    'Paste the Base URL and API Key above, then add any model ID above to start chatting.'
+                  )}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
