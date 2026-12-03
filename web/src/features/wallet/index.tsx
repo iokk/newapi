@@ -21,7 +21,10 @@ import { Bell } from 'lucide-react' // CUSTOM(brand)
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { pickInitialTopupAmount } from '@/branding/wallet' // CUSTOM(brand)
+import {
+  HIDE_USER_AFFILIATE_CARD,
+  pickInitialTopupAmount,
+} from '@/branding/wallet' // CUSTOM(brand)
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button' // CUSTOM(brand)
 import { useStatus } from '@/hooks/use-status'
@@ -375,15 +378,18 @@ export function Wallet(props: WalletProps) {
               />
             </div>
 
-            <AffiliateRewardsCard
-              user={user}
-              affiliateLink={affiliateLink}
-              onTransfer={() => setTransferDialogOpen(true)}
-              complianceConfirmed={
-                topupInfo?.payment_compliance_confirmed !== false
-              }
-              loading={affiliateLoading}
-            />
+            {/* CUSTOM(brand): hide user referral program & invite link card */}
+            {!HIDE_USER_AFFILIATE_CARD && (
+              <AffiliateRewardsCard
+                user={user}
+                affiliateLink={affiliateLink}
+                onTransfer={() => setTransferDialogOpen(true)}
+                complianceConfirmed={
+                  topupInfo?.payment_compliance_confirmed !== false
+                }
+                loading={affiliateLoading}
+              />
+            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

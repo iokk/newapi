@@ -243,3 +243,8 @@ export function getRecommendedSubscriptionIndex(planCount: number): number {
   if (planCount === 3) return 1
   return 0
 }
+
+/**
+ * CUSTOM(brand): hide the user referral program / invite link card on /wallet.
+ */
+export const HIDE_USER_AFFILIATE_CARD = true
