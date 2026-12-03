@@ -164,7 +164,8 @@ describe('user-shell', () => {
       'Wallet',
       'Playground',
       'Chat',
-      'Settings & Support',
+      'Settings',
+      'Contact Support',
     ])
     expect(titles).not.toContain('XSEEK Agent')
     expect(titles).not.toContain('Quick Connect Guide')
@@ -188,13 +189,18 @@ describe('user-shell', () => {
     )
     expect(chatPresets).toBeDefined()
 
-    const settingsEntry = workspace?.items.find(
-      (i) => i.title === 'Settings & Support'
-    )
+    const settingsEntry = workspace?.items.find((i) => i.title === 'Settings')
     expect(settingsEntry && 'url' in settingsEntry && settingsEntry.url).toBe(
       '/profile'
     )
     expect(settingsEntry?.activeUrls).toEqual([...USER_SETTINGS_PATHS])
+
+    const contactEntry = workspace?.items.find(
+      (i) => i.title === 'Contact Support'
+    )
+    expect(contactEntry && 'url' in contactEntry && contactEntry.url).toBe(
+      '/contact'
+    )
   })
 
   it('omits Wallet when absent from rootNavGroups (e.g. hide_wallet)', () => {
@@ -214,10 +220,9 @@ describe('user-shell', () => {
     expect(urls).toContain('/keys')
   })
 
-  it('falls back Settings & Support target to the first visible settings path and omits it when all are hidden', () => {
+  it('falls back Settings target to the first visible settings path and omits Settings/Contact Support when hidden', () => {
     const noProfile = createFullUserRootNavGroups({
       hideProfile: true,
-      hideSecurity: true,
     })
     const resolvedFallback = resolveUserSidebarView(
       '/keys',
@@ -226,10 +231,10 @@ describe('user-shell', () => {
       identityT
     )
     const settingsItem = resolvedFallback?.navGroups[0]?.items.find(
-      (i) => i.title === 'Settings & Support'
+      (i) => i.title === 'Settings'
     )
     expect(settingsItem && 'url' in settingsItem && settingsItem.url).toBe(
-      '/contact'
+      '/security'
     )
 
     const allSettingsHidden = createFullUserRootNavGroups({
@@ -245,13 +250,16 @@ describe('user-shell', () => {
       identityT
     )
     expect(
+      resolvedHidden?.navGroups[0]?.items.some((i) => i.title === 'Settings')
+    ).toBe(false)
+    expect(
       resolvedHidden?.navGroups[0]?.items.some(
-        (i) => i.title === 'Settings & Support'
+        (i) => i.title === 'Contact Support'
       )
     ).toBe(false)
   })
 
-  it('returns the user-settings drill-in view on /profile and /contact while keeping /client-config in root workspace', () => {
+  it('returns the user-settings drill-in view on /profile while keeping /client-config and /contact in root workspace', () => {
     const fullGroups = createFullUserRootNavGroups()
     const clientConfigRoot = resolveUserSidebarView(
       '/client-config',
@@ -261,6 +269,15 @@ describe('user-shell', () => {
     )
     expect(clientConfigRoot?.key).toBe('__root')
     expect(clientConfigRoot?.view).toBeNull()
+
+    const contactRoot = resolveUserSidebarView(
+      '/contact',
+      fullGroups,
+      false,
+      identityT
+    )
+    expect(contactRoot?.key).toBe('__root')
+    expect(contactRoot?.view).toBeNull()
 
     const profileView = resolveUserSidebarView(
       '/profile',
@@ -284,22 +301,6 @@ describe('user-shell', () => {
     ).toEqual(['/profile', '/security'])
     expect(
       profileView?.navGroups[1]?.items.map((i) => ('url' in i ? i.url : ''))
-    ).toEqual(['/contact'])
-
-    const filteredGroups = createFullUserRootNavGroups({
-      hideProfile: true,
-      hideSecurity: true,
-    })
-    const contactView = resolveUserSidebarView(
-      '/contact',
-      filteredGroups,
-      false,
-      identityT
-    )
-    expect(contactView?.key).toBe(USER_SETTINGS_VIEW_ID)
-    expect(contactView?.navGroups.map((g) => g.id)).toEqual(['user-support'])
-    expect(
-      contactView?.navGroups[0]?.items.map((i) => ('url' in i ? i.url : ''))
     ).toEqual(['/contact'])
   })
 
