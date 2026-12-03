@@ -21,6 +21,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { BrandAlertThresholdPresets } from '@/branding/alert-threshold-presets' // CUSTOM(brand)
 import { PasswordInput } from '@/components/password-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -361,6 +362,20 @@ export function NotificationTab({
                         placeholder={String(
                           quotaUnitsToDollars(quotaRemindThreshold)
                         )}
+                      />
+                      {/* CUSTOM(brand): quick CNY alert threshold chips + unbound email warning */}
+                      <BrandAlertThresholdPresets
+                        currentValue={thresholdInput}
+                        notifyType={notifyType}
+                        notifyEmail={settings.notification_email}
+                        accountEmail={profile?.email}
+                        onSelect={(value) => {
+                          setThresholdInput(value)
+                          updateField(
+                            'quota_warning_threshold',
+                            parseQuotaFromDollars(Number(value))
+                          )
+                        }}
                       />
                       <p className='text-muted-foreground text-xs'>
                         {t('Leave empty to use the site default ({{amount}})', {

@@ -21,6 +21,7 @@ import { ArrowRight, ChevronRight, Laptop, Moon, Sun } from 'lucide-react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BrandCommandMenuExtensions } from '@/branding/command-menu-extensions' // CUSTOM(brand)
 import {
   Command,
   CommandDialog,
@@ -98,6 +99,8 @@ export function CommandMenu() {
                 })}
               </CommandGroup>
             ))}
+            {/* CUSTOM(brand): Quick Actions + Available Models search */}
+            <BrandCommandMenuExtensions open={open} runCommand={runCommand} />
             <CommandSeparator />
             <CommandGroup heading='Theme'>
               <CommandItem onSelect={() => runCommand(() => setTheme('light'))}>

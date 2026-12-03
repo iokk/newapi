@@ -76,10 +76,11 @@ describe('BrandKeysPage', () => {
       screen.getByRole('heading', { name: 'API Keys' })
     ).toBeInTheDocument()
     expect(screen.getByText('API Endpoint')).toBeInTheDocument()
-    expect(screen.getByText('https://api.bozzii.com')).toBeInTheDocument()
+    expect(screen.getByText('OpenAI / Universal')).toBeInTheDocument()
+    expect(screen.getByText('https://api.bozzii.com/v1')).toBeInTheDocument()
 
     const copyButton = screen.getByRole('button', {
-      name: 'Copy API URL: https://api.bozzii.com',
+      name: 'Copy API URL: https://api.bozzii.com/v1',
     })
     expect(copyButton).toBeInTheDocument()
 
@@ -98,10 +99,12 @@ describe('BrandKeysPage', () => {
       server_address: 'https://gateway.bozzii.com/v1/chat/completions',
     })
 
-    expect(screen.getByText('https://gateway.bozzii.com')).toBeInTheDocument()
+    expect(
+      screen.getByText('https://gateway.bozzii.com/v1')
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: 'Copy API URL: https://gateway.bozzii.com',
+        name: 'Copy API URL: https://gateway.bozzii.com/v1',
       })
     ).toBeInTheDocument()
   })

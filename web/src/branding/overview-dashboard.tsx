@@ -11,12 +11,13 @@ import { Link } from '@tanstack/react-router'
 import {
   Activity,
   ArrowUpRight,
+  Check,
   ChevronDown,
   ChevronRight,
   Copy,
   KeyRound,
   Plug,
-  Terminal,
+  Plus,
   Wallet,
   X,
   Zap,
@@ -37,7 +38,7 @@ import { toast } from 'sonner'
 
 import { CopyButton } from '@/components/copy-button'
 import { SectionPageLayout } from '@/components/layout'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getUserQuotaDates } from '@/features/dashboard/api'
@@ -85,7 +86,6 @@ import {
   buildDailyTrendPoints,
   buildOverviewCurlSnippet,
   type DailyTrendPoint,
-  isColdStartUser,
   normalizeOverviewBaseUrl,
   pickOverviewExampleModel,
   resolveAccountHealthState,
@@ -94,6 +94,64 @@ import {
 
 const DISMISSED_ANNOUNCEMENT_KEY = 'bozzii_dismissed_announcement_id'
 const EMPTY_KEYS: ApiKey[] = []
+const MAX_FLAGSHIP_MODELS = 8
+const MODEL_SKELETON_KEYS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] as const
+
+const FLAGSHIP_MODEL_PATTERNS: readonly RegExp[] = [
+  /claude/i,
+  /^gpt|chatgpt|^o[134]-/i,
+  /deepseek/i,
+  /gemini/i,
+  /glm|qwen/i,
+]
+
+function pickFlagshipModels(
+  models?: string[] | null,
+  limit = MAX_FLAGSHIP_MODELS
+): string[] {
+  if (!Array.isArray(models) || models.length === 0) return []
+  const unique = [...new Set(models.filter(Boolean))]
+  const prioritized: string[] = []
+  const picked = new Set<string>()
+
+  for (const pattern of FLAGSHIP_MODEL_PATTERNS) {
+    for (const model of unique) {
+      if (prioritized.length >= limit) break
+      if (!picked.has(model) && pattern.test(model)) {
+        prioritized.push(model)
+        picked.add(model)
+      }
+    }
+    if (prioritized.length >= limit) break
+  }
+
+  for (const model of unique) {
+    if (prioritized.length >= limit) break
+    if (!picked.has(model)) {
+      prioritized.push(model)
+      picked.add(model)
+    }
+  }
+
+  return prioritized
+}
+
+function getVendorDotClass(modelId: string): string {
+  const lower = modelId.toLowerCase()
+  if (lower.includes('claude')) return 'bg-amber-500'
+  if (
+    lower.includes('gpt') ||
+    lower.startsWith('o1') ||
+    lower.startsWith('o3') ||
+    lower.startsWith('o4')
+  ) {
+    return 'bg-emerald-500'
+  }
+  if (lower.includes('deepseek')) return 'bg-blue-500'
+  if (lower.includes('gemini')) return 'bg-sky-500'
+  if (lower.includes('glm') || lower.includes('qwen')) return 'bg-violet-500'
+  return 'bg-muted-foreground/60'
+}
 
 function getSavedDismissedAnnouncementId(): string | null {
   if (typeof window === 'undefined') return null
@@ -153,11 +211,10 @@ function OverviewTrendTooltip({
 }
 
 /**
- * OpenRouter Asset Focus + Cloudflare Progressive Disclosure Overview:
- * - Single primary visual anchor: Available Balance & Usage paired with 7-day monochrome trend.
- * - Single-line API Readiness Bar (Base URL, copy, latency ping, 1-click client setup).
- * - Session-scoped onboarding drawer: auto-opens ONLY for cold-start users, never traps active users via localStorage.
- * - Admin ops health panels collapsed behind a 1-line summary bar by default to preserve visual clarity.
+ * Full-width 8+4 AI Relay Workbench Overview:
+ * - Left 8 cols: Compact Asset & Burn Strip, Hot Flagship Models Quick-Copy, 7-Day Usage Trend.
+ * - Right 4 cols: 30-Second Dual-Protocol API & Client Quick-Connect Card (single source of connection actions).
+ * - Admin ops health panels collapsed behind a 1-line summary bar below the workbench.
  */
 export function BrandOverviewDashboard() {
   const { t, i18n } = useTranslation()
@@ -180,10 +237,10 @@ export function BrandOverviewDashboard() {
   const [selectedAnnouncement, setSelectedAnnouncement] =
     useState<AnnouncementItem | null>(null)
   const [announcementDialogOpen, setAnnouncementDialogOpen] = useState(false)
-  const [manualSetupGuide, setManualSetupGuide] = useState<boolean | null>(null)
   const [adminHealthOpen, setAdminHealthOpen] = useState(false)
   const [pingStatus, setPingStatus] = useState<PingStatus>(getDefaultPingStatus)
   const [copyingCurl, setCopyingCurl] = useState(false)
+  const [copiedModelId, setCopiedModelId] = useState<string | null>(null)
 
   const sevenDayRange = useMemo(() => computeTimeRange(7), [])
 
@@ -258,7 +315,6 @@ export function BrandOverviewDashboard() {
   )
 
   const walletQuota = Number(user?.quota ?? 0)
-  const totalUsedQuota = Number(user?.used_quota ?? 0)
   const totalRequests = Number(user?.request_count ?? 0)
   const totalAvailableQuota = subSummary.hasUnlimited
     ? walletQuota
@@ -317,23 +373,32 @@ export function BrandOverviewDashboard() {
   )
   const healthMeta = HEALTH_META[healthState]
 
-  const coldStart = isColdStartUser({
-    keyCount: keys.length,
-    requestCount: totalRequests,
-    walletQuota,
-    activeSubCount: subSummary.activeCount,
-  })
-
-  const setupStatusReady =
-    apiKeysQuery.isFetched && subscriptionQuery.isFetched && Boolean(user)
-  const showSetupGuide =
-    manualSetupGuide ?? (setupStatusReady ? coldStart : false)
-
   const primaryApiInfo = apiInfoItems[0]
   const baseUrl = normalizeOverviewBaseUrl(primaryApiInfo?.url)
+  const openAiBaseUrl = `${baseUrl}/v1`
   const exampleModel = useMemo(
     () => pickOverviewExampleModel(modelsQuery.data),
     [modelsQuery.data]
+  )
+  const flagshipModels = useMemo(
+    () => pickFlagshipModels(modelsQuery.data, MAX_FLAGSHIP_MODELS),
+    [modelsQuery.data]
+  )
+
+  const handleCopyModel = useCallback(
+    async (modelId: string) => {
+      try {
+        await copyToClipboard(modelId)
+        setCopiedModelId(modelId)
+        toast.success(t('Copied to clipboard'))
+        window.setTimeout(() => {
+          setCopiedModelId((current) => (current === modelId ? null : current))
+        }, 1500)
+      } catch (error) {
+        handleServerError(error, t('Copy failed'))
+      }
+    },
+    [copyToClipboard, t]
   )
 
   const handleCopyCurl = useCallback(async () => {
@@ -415,21 +480,11 @@ export function BrandOverviewDashboard() {
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t('Overview')}</SectionPageLayout.Title>
-      <SectionPageLayout.Actions>
-        <Button
-          variant='ghost'
-          size='sm'
-          className='text-muted-foreground hover:text-foreground h-8 gap-1.5 text-xs'
-          onClick={() => setManualSetupGuide(!showSetupGuide)}
-        >
-          <Terminal className='size-3.5' aria-hidden='true' />
-          {showSetupGuide ? t('Hide setup guide') : t('Setup guide')}
-        </Button>
-      </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className='space-y-4'>
           <BrandDashboardTabs activeSection='overview' />
-          <div className='flex w-full max-w-6xl flex-col gap-4'>
+
+          <div className='flex w-full flex-col gap-4'>
             {/* Optional 1-line Dismissible Announcement Strip */}
             {showAnnouncementStrip && latestAnnouncement && (
               <div className='bg-card flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs'>
@@ -475,419 +530,534 @@ export function BrandOverviewDashboard() {
               </div>
             )}
 
-            {/* OpenRouter-style Calm Centered Cold-Start Hero */}
-            {showSetupGuide && (
-              <div className='bg-card relative rounded-xl border px-6 py-7 text-center'>
-                <button
-                  type='button'
-                  onClick={() => setManualSetupGuide(false)}
-                  aria-label={t('Hide')}
-                  className='text-muted-foreground hover:text-foreground absolute top-3 right-3 rounded-md p-1 transition-colors'
-                >
-                  <X className='size-3.5' aria-hidden='true' />
-                </button>
-                <h2 className='text-foreground text-base font-semibold tracking-tight'>
-                  {t('Make your first request')}
-                </h2>
-                <p className='text-muted-foreground mx-auto mt-1.5 max-w-lg text-xs leading-relaxed'>
-                  {t(
-                    'Create an API key and connect your client in one click. Your usage and spend will appear here automatically.'
-                  )}
-                </p>
-                <div className='mt-5 flex flex-wrap items-center justify-center gap-2.5'>
-                  <Link
-                    to='/keys'
-                    className={cn(
-                      buttonVariants({ variant: 'default', size: 'sm' }),
-                      'h-8 gap-1.5 px-3.5 text-xs'
-                    )}
-                  >
-                    <KeyRound className='size-3.5' aria-hidden='true' />
-                    {t('Create API Key')}
-                  </Link>
-                  <Link
-                    to='/client-config'
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'h-8 gap-1.5 px-3.5 text-xs'
-                    )}
-                  >
-                    <Plug className='size-3.5' aria-hidden='true' />
-                    {t('1-Click Client Setup')}
-                  </Link>
-                  {isWalletVisible && (
-                    <Link
-                      to='/wallet'
-                      className={cn(
-                        buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'h-8 gap-1.5 px-3.5 text-xs'
-                      )}
-                    >
-                      <Wallet className='size-3.5' aria-hidden='true' />
-                      {t('Top Up / Plans')}
-                    </Link>
-                  )}
-                  <button
-                    type='button'
-                    onClick={handleCopyCurl}
-                    disabled={copyingCurl}
-                    className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-2 py-1 text-xs underline-offset-4 transition-colors hover:underline'
-                  >
-                    <Copy className='size-3' aria-hidden='true' />
-                    {t('Copy cURL example')}
-                  </button>
-                </div>
-              </div>
-            )}
+            {/* Full-Width 8+4 Asymmetric AI Relay Workbench */}
+            <div
+              className='grid grid-cols-1 gap-5 xl:grid-cols-12'
+              data-testid='overview-workbench-grid'
+            >
+              {/* Left 8 Columns: Asset Strip + Flagship Models + 7-Day Trend */}
+              <div className='flex flex-col gap-4 xl:col-span-8'>
+                {/* Card 1: Compact Asset & Burn Strip */}
+                <div className='bg-card rounded-xl border p-5'>
+                  <div className='flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between'>
+                    {/* Left: Primary Balance + Subscription Progress + CTA */}
+                    <div className='min-w-0 flex-1 space-y-3'>
+                      <div className='flex flex-wrap items-center gap-2.5'>
+                        <span className='text-muted-foreground text-xs font-medium'>
+                          {t('Available Balance')}
+                        </span>
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 text-[11px] font-medium',
+                            healthMeta.textClass
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'size-1.5 rounded-full',
+                              healthMeta.dotClass
+                            )}
+                            aria-hidden='true'
+                          />
+                          {t(healthMeta.labelKey)}
+                        </span>
+                      </div>
 
-            {/* Row 1: OpenRouter-style 4-Column Restrained KPI Strip */}
-            <div className='grid grid-cols-2 gap-3.5 lg:grid-cols-4'>
-              {/* KPI 1: Available Balance */}
-              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-muted-foreground text-xs'>
-                    {t('Available Balance')}
-                  </span>
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1 text-[11px] font-medium',
-                      healthMeta.textClass
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'size-1.5 rounded-full',
-                        healthMeta.dotClass
+                      {subscriptionQuery.isLoading ? (
+                        <Skeleton className='h-9 w-36' />
+                      ) : (
+                        <div className='text-foreground font-mono text-3xl font-semibold tracking-tight tabular-nums'>
+                          {subSummary.hasUnlimited
+                            ? t('Unlimited')
+                            : formatQuota(totalAvailableQuota)}
+                        </div>
                       )}
-                    />
-                    {t(healthMeta.labelKey)}
-                  </span>
-                </div>
-                {subscriptionQuery.isLoading ? (
-                  <Skeleton className='h-8 w-28' />
-                ) : (
-                  <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
-                    {subSummary.hasUnlimited
-                      ? t('Unlimited')
-                      : formatQuota(totalAvailableQuota)}
+
+                      {subSummary.activeCount > 0 &&
+                      !subSummary.hasUnlimited &&
+                      subSummary.totalQuota > 0 ? (
+                        <div className='max-w-xs space-y-1'>
+                          <Progress
+                            value={subSummary.usagePercent}
+                            className='h-1.5'
+                          />
+                          <div className='text-muted-foreground text-[11px] tabular-nums'>
+                            {t('Wallet balance {{quota}}', {
+                              quota: formatQuota(walletQuota),
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className='text-muted-foreground text-xs tabular-nums'>
+                          {t('Wallet balance {{quota}}', {
+                            quota: formatQuota(walletQuota),
+                          })}
+                        </div>
+                      )}
+
+                      <div className='flex flex-wrap items-center gap-3 pt-0.5'>
+                        <Link
+                          to={isWalletVisible ? '/wallet' : '/contact'}
+                          className={cn(
+                            buttonVariants({ variant: 'default', size: 'sm' }),
+                            'h-8 gap-1.5 px-3.5 text-xs'
+                          )}
+                        >
+                          <Wallet className='size-3.5' aria-hidden='true' />
+                          {isWalletVisible
+                            ? t('Top Up / Plans')
+                            : t('Contact Sales to Top Up')}
+                        </Link>
+                        <Link
+                          to='/profile'
+                          className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
+                        >
+                          {t('Balance Alert')}
+                          <ChevronRight className='size-3.5' aria-hidden='true' />
+                        </Link>
+                      </div>
+                    </div>
+
+                    {/* Right: 3 Compact Inline Burn Metrics */}
+                    <div className='border-border/60 grid grid-cols-3 gap-4 border-t pt-4 lg:w-auto lg:min-w-[270px] lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6'>
+                      <div className='space-y-1'>
+                        <div className='text-muted-foreground text-[11px]'>
+                          {t('Today Usage')}
+                        </div>
+                        <div className='text-foreground font-mono text-lg font-semibold tracking-tight tabular-nums'>
+                          {formatQuota(recent24hUsage)}
+                        </div>
+                      </div>
+                      <div className='space-y-1'>
+                        <div className='text-muted-foreground text-[11px]'>
+                          {t('7-Day Usage')}
+                        </div>
+                        <div className='text-foreground font-mono text-lg font-semibold tracking-tight tabular-nums'>
+                          {formatQuota(sevenDayQuotaTotal)}
+                        </div>
+                      </div>
+                      <div className='space-y-1'>
+                        <div className='text-muted-foreground text-[11px]'>
+                          {t('Total Requests')}
+                        </div>
+                        <div className='text-foreground font-mono text-lg font-semibold tracking-tight tabular-nums'>
+                          {formatNumber(totalRequests, intlLocale)}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                )}
-                {subSummary.activeCount > 0 &&
-                !subSummary.hasUnlimited &&
-                subSummary.totalQuota > 0 ? (
-                  <div className='space-y-1'>
-                    <Progress
-                      value={subSummary.usagePercent}
-                      className='h-1'
-                    />
-                    <div className='text-muted-foreground flex items-center justify-between text-[11px] tabular-nums'>
-                      <span className='truncate'>
-                        {t('Wallet {{quota}}', {
-                          quota: formatQuota(walletQuota),
-                        })}
+                </div>
+
+                {/* Card 2: Hot Available Models Quick-Copy Card */}
+                <div className='bg-card flex flex-col gap-3.5 rounded-xl border p-5'>
+                  <div className='flex flex-wrap items-baseline justify-between gap-2'>
+                    <div className='flex flex-wrap items-baseline gap-2'>
+                      <h2 className='text-foreground text-sm font-semibold'>
+                        {t('Available Flagship Models')}
+                      </h2>
+                      <span className='text-muted-foreground text-xs'>
+                        {t('Click to copy model ID')}
                       </span>
+                    </div>
+                    <Link
+                      to='/pricing'
+                      className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
+                    >
+                      {t('All Model Pricing')}
+                      <ChevronRight className='size-3.5' aria-hidden='true' />
+                    </Link>
+                  </div>
+
+                  {modelsQuery.isLoading && (
+                    <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'>
+                      {MODEL_SKELETON_KEYS.map((skeletonKey) => (
+                        <Skeleton
+                          key={skeletonKey}
+                          className='h-9 rounded-lg'
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {!modelsQuery.isLoading && flagshipModels.length === 0 && (
+                    <div className='text-muted-foreground flex items-center justify-between rounded-lg border border-dashed px-3.5 py-3 text-xs'>
+                      <span>{t('No models available yet')}</span>
                       <Link
-                        to={isWalletVisible ? '/wallet' : '/contact'}
-                        className='hover:text-foreground shrink-0 transition-colors'
+                        to='/pricing'
+                        className='text-foreground hover:text-primary inline-flex items-center gap-0.5 font-medium transition-colors'
                       >
-                        {isWalletVisible ? t('Top Up') : t('Support')} ›
+                        {t('All Model Pricing')}
+                        <ChevronRight className='size-3.5' aria-hidden='true' />
                       </Link>
                     </div>
-                  </div>
-                ) : (
-                  <div className='text-muted-foreground flex items-center justify-between gap-2 text-[11px] tabular-nums'>
-                    <span className='truncate'>
-                      {t('Wallet balance {{quota}}', {
-                        quota: formatQuota(walletQuota),
-                      })}
-                    </span>
-                    <Link
-                      to={isWalletVisible ? '/wallet' : '/contact'}
-                      className='hover:text-foreground shrink-0 transition-colors'
+                  )}
+                  {!modelsQuery.isLoading && flagshipModels.length > 0 && (
+                    <div
+                      className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'
+                      data-testid='overview-flagship-models'
                     >
-                      {isWalletVisible ? t('Top Up') : t('Support')} ›
+                      {flagshipModels.map((modelId) => {
+                        const isCopied = copiedModelId === modelId
+                        return (
+                          <button
+                            key={modelId}
+                            type='button'
+                            onClick={() => handleCopyModel(modelId)}
+                            title={t('Copy model ID')}
+                            className='bg-muted/35 hover:bg-muted/70 hover:border-foreground/20 group flex min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors'
+                          >
+                            <span className='flex min-w-0 items-center gap-2'>
+                              <span
+                                className={cn(
+                                  'size-2 shrink-0 rounded-full',
+                                  getVendorDotClass(modelId)
+                                )}
+                                aria-hidden='true'
+                              />
+                              <code className='text-foreground truncate font-mono text-xs'>
+                                {modelId}
+                              </code>
+                            </span>
+                            {isCopied ? (
+                              <Check
+                                className='size-3.5 shrink-0 text-emerald-500'
+                                aria-hidden='true'
+                              />
+                            ) : (
+                              <Copy
+                                className='text-muted-foreground size-3.5 shrink-0 opacity-50 transition-opacity group-hover:opacity-100'
+                                aria-hidden='true'
+                              />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Card 3: 7-Day Usage Trend */}
+                <div className='bg-card flex flex-col justify-between gap-3.5 rounded-xl border p-5'>
+                  <div className='flex flex-wrap items-baseline justify-between gap-2'>
+                    <div className='space-y-0.5'>
+                      <h2 className='text-foreground text-sm font-semibold'>
+                        {t('7-Day Usage Trend')}
+                      </h2>
+                      <p className='text-muted-foreground font-mono text-xs tabular-nums'>
+                        {t('7-Day Total {{quota}} ({{count}} requests)', {
+                          quota: formatQuota(sevenDayQuotaTotal),
+                          count: formatNumber(sevenDayRequestTotal, intlLocale),
+                        })}
+                      </p>
+                    </div>
+                    <Link
+                      to='/dashboard/$section'
+                      params={{ section: 'models' }}
+                      className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
+                    >
+                      {t('Detailed Analytics')}
+                      <ArrowUpRight className='size-3.5' aria-hidden='true' />
                     </Link>
                   </div>
-                )}
-              </div>
 
-              {/* KPI 2: Today Usage */}
-              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
-                <span className='text-muted-foreground text-xs'>
-                  {t('Today Usage')}
-                </span>
-                <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
-                  {formatQuota(recent24hUsage)}
-                </div>
-                <div className='text-muted-foreground truncate text-[11px] tabular-nums'>
-                  {t('7-Day Total {{quota}}', {
-                    quota: formatQuota(sevenDayQuotaTotal),
-                  })}
-                </div>
-              </div>
-
-              {/* KPI 3: Total Requests */}
-              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
-                <span className='text-muted-foreground text-xs'>
-                  {t('Total Requests')}
-                </span>
-                <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
-                  {formatNumber(totalRequests)}
-                </div>
-                <div className='text-muted-foreground truncate text-[11px] tabular-nums'>
-                  {t('Total Usage')} {formatQuota(totalUsedQuota)}
-                </div>
-              </div>
-
-              {/* KPI 4: Active API Keys */}
-              <div className='bg-card flex flex-col justify-between gap-2.5 rounded-xl border px-4 py-4'>
-                <div className='flex items-center justify-between gap-2'>
-                  <span className='text-muted-foreground text-xs'>
-                    {t('API Keys')}
-                  </span>
-                  <Link
-                    to='/keys'
-                    className='text-muted-foreground hover:text-foreground text-[11px] transition-colors'
-                  >
-                    {t('Manage Keys')} ›
-                  </Link>
-                </div>
-                <div className='text-foreground font-mono text-2xl font-semibold tracking-tight tabular-nums'>
-                  {formatNumber(activeKeyCount)}
-                </div>
-                <div className='text-muted-foreground truncate text-[11px]'>
-                  {activeKeyCount > 0
-                    ? t('Active API keys ready to use')
-                    : t('No active keys yet')}
-                </div>
-              </div>
-            </div>
-
-            {/* Row 2: 2-Column Activity Trend + Quick Client Setup */}
-            <div className='grid grid-cols-1 gap-4 lg:grid-cols-12'>
-              {/* Left: 7-Day Activity Trend (with OpenRouter calm empty state) */}
-              <div className='bg-card flex flex-col justify-between gap-4 rounded-xl border p-5 lg:col-span-7'>
-                <div className='flex flex-wrap items-baseline justify-between gap-2'>
-                  <div className='space-y-0.5'>
-                    <h2 className='text-foreground text-sm font-semibold'>
-                      {t('7-Day Usage Trend')}
-                    </h2>
-                    <p className='text-muted-foreground font-mono text-xs tabular-nums'>
-                      {t('7-Day Total {{quota}} ({{count}} requests)', {
-                        quota: formatQuota(sevenDayQuotaTotal),
-                        count: formatNumber(sevenDayRequestTotal, intlLocale),
-                      })}
-                    </p>
-                  </div>
-                  <Link
-                    to='/dashboard/$section'
-                    params={{ section: 'models' }}
-                    className='text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5 text-xs transition-colors'
-                  >
-                    {t('Detailed Analytics')}
-                    <ArrowUpRight className='size-3.5' aria-hidden='true' />
-                  </Link>
-                </div>
-
-                {trendQuery.isLoading && (
-                  <Skeleton className='h-36 w-full rounded-lg' />
-                )}
-                {!trendQuery.isLoading && sevenDayRequestTotal === 0 && (
-                  <div className='text-muted-foreground flex h-36 items-center justify-center rounded-lg border border-dashed text-xs'>
-                    {t('No usage data in this time range')}
-                  </div>
-                )}
-                {!trendQuery.isLoading && sevenDayRequestTotal > 0 && (
-                  <div className='h-36 w-full' data-testid='overview-7d-chart'>
-                    <ResponsiveContainer
-                      width='100%'
-                      height='100%'
-                      initialDimension={{ width: 480, height: 144 }}
-                    >
-                      <AreaChart
-                        data={chartTrendPoints}
-                        margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
+                  {trendQuery.isLoading && (
+                    <Skeleton className='h-40 w-full rounded-lg' />
+                  )}
+                  {!trendQuery.isLoading && sevenDayRequestTotal === 0 && (
+                    <div className='text-muted-foreground flex h-28 items-center justify-center rounded-lg border border-dashed text-xs'>
+                      {t('No usage data in this time range')}
+                    </div>
+                  )}
+                  {!trendQuery.isLoading && sevenDayRequestTotal > 0 && (
+                    <div className='h-40 w-full' data-testid='overview-7d-chart'>
+                      <ResponsiveContainer
+                        width='100%'
+                        height='100%'
+                        initialDimension={{ width: 480, height: 160 }}
                       >
-                        <defs>
-                          <linearGradient
-                            id='overview-7d-grad'
-                            x1='0'
-                            y1='0'
-                            x2='0'
-                            y2='1'
+                        <AreaChart
+                          data={chartTrendPoints}
+                          margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient
+                              id='overview-7d-grad'
+                              x1='0'
+                              y1='0'
+                              x2='0'
+                              y2='1'
+                            >
+                              <stop
+                                offset='0%'
+                                stopColor='#3b82f6'
+                                stopOpacity={0.12}
+                              />
+                              <stop
+                                offset='100%'
+                                stopColor='#3b82f6'
+                                stopOpacity={0}
+                              />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid
+                            strokeDasharray='3 3'
+                            vertical={false}
+                            stroke='var(--border)'
+                          />
+                          <XAxis
+                            dataKey='label'
+                            tickLine={false}
+                            axisLine={false}
+                            tickMargin={6}
+                            tick={{
+                              fontSize: 11,
+                              fill: 'var(--muted-foreground)',
+                            }}
+                          />
+                          <YAxis
+                            tickLine={false}
+                            axisLine={false}
+                            width={48}
+                            tickMargin={4}
+                            tick={{
+                              fontSize: 11,
+                              fill: 'var(--muted-foreground)',
+                            }}
+                            tickFormatter={formatYAxisTick}
+                          />
+                          <Tooltip
+                            cursor={{
+                              stroke: 'var(--border)',
+                              strokeWidth: 1,
+                              strokeDasharray: '3 3',
+                            }}
+                            content={<OverviewTrendTooltip />}
+                          />
+                          <Area
+                            type='monotone'
+                            dataKey='displayAmount'
+                            stroke='#3b82f6'
+                            strokeWidth={1.5}
+                            fill='url(#overview-7d-grad)'
+                            fillOpacity={1}
+                            dot={false}
+                            activeDot={{ r: 3.5, strokeWidth: 1.5 }}
+                            isAnimationActive={false}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right 4 Columns: 30-Second API & Client Quick-Connect Card */}
+              <div className='flex flex-col gap-4 xl:col-span-4'>
+                <div className='bg-card flex h-full flex-col justify-between gap-4 rounded-xl border p-5'>
+                  <div className='space-y-4'>
+                    {/* Card Header */}
+                    <div className='flex items-center justify-between gap-2'>
+                      <h2 className='text-foreground text-sm font-semibold'>
+                        {t('Quick Connect')}
+                      </h2>
+                      <div className='flex items-center gap-2'>
+                        <span className='inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400'>
+                          <span
+                            className='size-1.5 rounded-full bg-emerald-500'
+                            aria-hidden='true'
+                          />
+                          {t('Ready')}
+                        </span>
+                        <button
+                          type='button'
+                          onClick={handleTestLatency}
+                          disabled={pingStatus.testing}
+                          className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] transition-colors'
+                        >
+                          <Zap
+                            className={cn(
+                              'size-3',
+                              pingStatus.testing && 'animate-pulse'
+                            )}
+                            aria-hidden='true'
+                          />
+                          {pingLabel}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Dual-Protocol Base URLs */}
+                    <div className='space-y-2.5'>
+                      {/* Row 1: OpenAI / General (/v1) */}
+                      <div className='space-y-1'>
+                        <div className='flex items-center justify-between gap-2 text-[11px]'>
+                          <span className='text-foreground font-medium'>
+                            {t('OpenAI / General')}
+                          </span>
+                          <span className='text-muted-foreground truncate'>
+                            Cursor · Cherry Studio
+                          </span>
+                        </div>
+                        <div className='bg-muted/40 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5'>
+                          <code
+                            className='text-foreground truncate font-mono text-xs'
+                            data-testid='overview-openai-base-url'
                           >
-                            <stop
-                              offset='0%'
-                              stopColor='#3b82f6'
-                              stopOpacity={0.12}
-                            />
-                            <stop
-                              offset='100%'
-                              stopColor='#3b82f6'
-                              stopOpacity={0}
-                            />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid
-                          strokeDasharray='3 3'
-                          vertical={false}
-                          stroke='var(--border)'
-                        />
-                        <XAxis
-                          dataKey='label'
-                          tickLine={false}
-                          axisLine={false}
-                          tickMargin={6}
-                          tick={{
-                            fontSize: 11,
-                            fill: 'var(--muted-foreground)',
-                          }}
-                        />
-                        <YAxis
-                          tickLine={false}
-                          axisLine={false}
-                          width={48}
-                          tickMargin={4}
-                          tick={{
-                            fontSize: 11,
-                            fill: 'var(--muted-foreground)',
-                          }}
-                          tickFormatter={formatYAxisTick}
-                        />
-                        <Tooltip
-                          cursor={{
-                            stroke: 'var(--border)',
-                            strokeWidth: 1,
-                            strokeDasharray: '3 3',
-                          }}
-                          content={<OverviewTrendTooltip />}
-                        />
-                        <Area
-                          type='monotone'
-                          dataKey='displayAmount'
-                          stroke='#3b82f6'
-                          strokeWidth={1.5}
-                          fill='url(#overview-7d-grad)'
-                          fillOpacity={1}
-                          dot={false}
-                          activeDot={{ r: 3.5, strokeWidth: 1.5 }}
-                          isAnimationActive={false}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </div>
+                            {openAiBaseUrl}
+                          </code>
+                          <CopyButton
+                            value={openAiBaseUrl}
+                            variant='ghost'
+                            size='sm'
+                            className='size-7 shrink-0 p-0'
+                            iconClassName='size-3.5'
+                            tooltip={t('Copy OpenAI Base URL')}
+                            aria-label={t('Copy OpenAI Base URL')}
+                          />
+                        </div>
+                      </div>
 
-              {/* Right: Beginner-Friendly API Endpoint & 1-Click Client Setup */}
-              <div className='bg-card flex flex-col justify-between gap-4 rounded-xl border p-5 lg:col-span-5'>
-                <div className='space-y-3'>
-                  <div className='flex items-center justify-between gap-2'>
-                    <h2 className='text-foreground text-sm font-semibold'>
-                      {t('API & Client Quick Setup')}
-                    </h2>
-                    <span className='inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400'>
-                      <span
-                        className='size-1.5 rounded-full bg-emerald-500'
-                        aria-hidden='true'
-                      />
-                      {t('Ready')}
-                    </span>
-                  </div>
+                      {/* Row 2: Anthropic Native (root) */}
+                      <div className='space-y-1'>
+                        <div className='flex items-center justify-between gap-2 text-[11px]'>
+                          <span className='text-foreground font-medium'>
+                            {t('Anthropic Native')}
+                          </span>
+                          <span className='text-muted-foreground truncate'>
+                            Claude Code
+                          </span>
+                        </div>
+                        <div className='bg-muted/40 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5'>
+                          <code
+                            className='text-foreground truncate font-mono text-xs'
+                            data-testid='overview-anthropic-base-url'
+                          >
+                            {baseUrl}
+                          </code>
+                          <CopyButton
+                            value={baseUrl}
+                            variant='ghost'
+                            size='sm'
+                            className='size-7 shrink-0 p-0'
+                            iconClassName='size-3.5'
+                            tooltip={t('Copy Anthropic Base URL')}
+                            aria-label={t('Copy Anthropic Base URL')}
+                          />
+                        </div>
+                      </div>
+                    </div>
 
-                  <div className='bg-muted/40 flex items-center justify-between gap-2 rounded-lg border px-3 py-2'>
-                    <code className='text-foreground truncate font-mono text-xs'>
-                      {baseUrl}
-                    </code>
-                    <div className='flex shrink-0 items-center gap-1'>
-                      <CopyButton
-                        value={baseUrl}
-                        variant='ghost'
-                        size='sm'
-                        className='size-7 p-0'
-                        iconClassName='size-3.5'
-                        tooltip={t('Copy URL')}
-                        aria-label={t('Copy URL')}
-                      />
-                      <button
-                        type='button'
-                        onClick={handleTestLatency}
-                        disabled={pingStatus.testing}
-                        className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] transition-colors'
-                      >
-                        <Zap
+                    {/* API Keys Block */}
+                    <div className='border-border/60 space-y-2.5 border-t pt-4'>
+                      <div className='flex items-center justify-between gap-2'>
+                        <span className='text-muted-foreground inline-flex items-center gap-1.5 text-xs font-medium'>
+                          <KeyRound className='size-3.5' aria-hidden='true' />
+                          {t('API Keys')}
+                        </span>
+                        <span className='text-foreground font-mono text-xs font-medium tabular-nums'>
+                          {formatNumber(activeKeyCount, intlLocale)}{' '}
+                          {t('Active')}
+                        </span>
+                      </div>
+
+                      {activeKeyCount === 0 ? (
+                        <Link
+                          to='/keys'
                           className={cn(
-                            'size-3',
-                            pingStatus.testing && 'animate-pulse'
+                            buttonVariants({ variant: 'default', size: 'sm' }),
+                            'h-8 w-full gap-1.5 text-xs'
                           )}
-                          aria-hidden='true'
-                        />
-                        {pingLabel}
-                      </button>
+                        >
+                          <Plus className='size-3.5' aria-hidden='true' />
+                          {t('Create API Key')}
+                        </Link>
+                      ) : (
+                        <Link
+                          to='/keys'
+                          className='bg-muted/35 hover:bg-muted/70 text-foreground flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors'
+                        >
+                          <span>
+                            {t('Manage Keys')} ({formatNumber(activeKeyCount, intlLocale)})
+                          </span>
+                          <ChevronRight
+                            className='text-muted-foreground size-3.5'
+                            aria-hidden='true'
+                          />
+                        </Link>
+                      )}
                     </div>
                   </div>
 
-                  <p className='text-muted-foreground text-xs leading-relaxed'>
-                    {t(
-                      'Works out of the box with Cursor, Claude Code, Cherry Studio, Chatbox, and OpenAI / Anthropic SDKs.'
-                    )}
-                  </p>
-                </div>
+                  {/* Bottom: 1-Click Client Setup CTA + Copy cURL */}
+                  <div className='border-border/60 space-y-2.5 border-t pt-4'>
+                    <Link
+                      to='/client-config'
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'sm' }),
+                        'h-auto w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left'
+                      )}
+                    >
+                      <span className='flex w-full items-center justify-between text-xs font-medium'>
+                        <span className='inline-flex items-center gap-1.5'>
+                          <Plug className='size-3.5' aria-hidden='true' />
+                          {t('1-Click Client Setup')}
+                        </span>
+                        <ChevronRight className='size-3.5' aria-hidden='true' />
+                      </span>
+                      <span className='text-muted-foreground text-[11px] font-normal'>
+                        Cursor · Claude Code · Cherry Studio · WorkBuddy
+                      </span>
+                    </Link>
 
-                <div className='flex flex-wrap items-center gap-2 pt-1'>
-                  <Link
-                    to='/client-config'
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'sm' }),
-                      'h-8 flex-1 justify-between gap-1.5 text-xs'
-                    )}
-                  >
-                    <span className='inline-flex items-center gap-1.5'>
-                      <Plug className='size-3.5' aria-hidden='true' />
-                      {t('1-Click Client Setup')}
-                    </span>
-                    <ChevronRight className='size-3.5' aria-hidden='true' />
-                  </Link>
+                    <button
+                      type='button'
+                      onClick={handleCopyCurl}
+                      disabled={copyingCurl}
+                      className='text-muted-foreground hover:text-foreground inline-flex w-full items-center justify-center gap-1.5 py-1 text-xs transition-colors'
+                    >
+                      <Copy className='size-3' aria-hidden='true' />
+                      {t('Copy cURL example')}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-          {/* Row 3: Admin-only Collapsible Ops Health (collapsed by default to keep Overview crisp) */}
-          {isAdmin && (
-            <div className='space-y-3'>
-              <button
-                type='button'
-                onClick={() => setAdminHealthOpen((open) => !open)}
-                className='bg-card hover:bg-muted/30 flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-xs transition-colors'
-              >
-                <span className='text-foreground inline-flex items-center gap-2 font-medium'>
-                  <Activity
-                    className='text-muted-foreground size-3.5'
-                    aria-hidden='true'
-                  />
-                  {t('Ops Health Monitoring (Admin)')}
-                </span>
-                <span className='text-muted-foreground inline-flex items-center gap-1'>
-                  {adminHealthOpen
-                    ? t('Collapse')
-                    : t('Expand to view 24h success rate & latency')}
-                  <ChevronDown
-                    className={cn(
-                      'size-3.5 transition-transform',
-                      adminHealthOpen && 'rotate-180'
-                    )}
-                    aria-hidden='true'
-                  />
-                </span>
-              </button>
-              {adminHealthOpen && (
-                <div className='space-y-4'>
-                  <PerformanceHealthPanel />
-                  {showUptimePanel && <UptimePanel />}
-                </div>
-              )}
-            </div>
-          )}
+            {/* Admin-only Collapsible Ops Health (collapsed by default to keep Overview crisp) */}
+            {isAdmin && (
+              <div className='space-y-3'>
+                <button
+                  type='button'
+                  onClick={() => setAdminHealthOpen((open) => !open)}
+                  className='bg-card hover:bg-muted/30 flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-xs transition-colors'
+                >
+                  <span className='text-foreground inline-flex items-center gap-2 font-medium'>
+                    <Activity
+                      className='text-muted-foreground size-3.5'
+                      aria-hidden='true'
+                    />
+                    {t('Ops Health Monitoring (Admin)')}
+                  </span>
+                  <span className='text-muted-foreground inline-flex items-center gap-1'>
+                    {adminHealthOpen
+                      ? t('Collapse')
+                      : t('Expand to view 24h success rate & latency')}
+                    <ChevronDown
+                      className={cn(
+                        'size-3.5 transition-transform',
+                        adminHealthOpen && 'rotate-180'
+                      )}
+                      aria-hidden='true'
+                    />
+                  </span>
+                </button>
+                {adminHealthOpen && (
+                  <div className='space-y-4'>
+                    <PerformanceHealthPanel />
+                    {showUptimePanel && <UptimePanel />}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
