@@ -1,80 +1,165 @@
 /*
  * Bozzii brand layer.
  *
- * CUSTOM(brand): overrides the official design tokens instead of forking
- * components, so `git merge upstream/main` never conflicts here (upstream
- * does not know this file exists; the only shared edit is the single
- * `@import` line in ./index.css).
+ * CUSTOM(brand): overrides the official design tokens & shell chrome instead
+ * of forking upstream components, so `git merge upstream/main` never conflicts
+ * here (upstream does not know this file exists; the only shared edit is the
+ * single `@import` line in ./index.css).
  *
  * Loaded AFTER theme.css and theme-presets.css so these :root / .dark values
- * win the cascade for the default theme. A user who picks another theme
- * preset in the config drawer still gets that preset — brand colours are the
- * baseline, not a lock.
+ * win the cascade for the default theme.
  *
- * Aesthetic direction: OpenRouter / Linear minimalist restraint × Bozzii blue (#245ad6).
+ * Aesthetic direction: Precision AI-era developer console — crisp 1px
+ * architectural hairlines, tighter spatial rhythm, sharp 6-8px geometry,
+ * subtle canvas/surface contrast, and Bozzii cobalt (#245ad6) × cyan (#0ea5e9)
+ * telemetry accents.
  */
 
 :root {
-  --background: #ffffff;
-  --foreground: #111827;
+  --background: #f6f8fb;
+  --foreground: #0d1321;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #0d1321;
   --popover: #ffffff;
-  --popover-foreground: #111827;
+  --popover-foreground: #0d1321;
   --primary: #245ad6;
   --primary-foreground: #ffffff;
-  --secondary: #f3f6fb;
+  --secondary: #eef3fb;
   --secondary-foreground: #1d4ed8;
-  --muted: #f8fafc;
-  --muted-foreground: #64748b;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
-  --border: #e6eaf0;
-  --input: #e2e8f0;
+  --muted: #f1f4f9;
+  --muted-foreground: #5c6b82;
+  --accent: #ebf1fa;
+  --accent-foreground: #0d1321;
+  --border: #e1e6ef;
+  --input: #d8dfe9;
   --ring: #245ad6;
-  --sidebar: #fafafa;
+  --sidebar: #f3f5f9;
   --sidebar-foreground: #334155;
   --sidebar-primary: #245ad6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef4ff;
+  --sidebar-accent: rgba(36, 90, 214, 0.08);
   --sidebar-accent-foreground: #1d4ed8;
-  --sidebar-border: #eceff4;
+  --sidebar-border: #e2e7f0;
   --sidebar-ring: #245ad6;
-  --radius: 0.5rem;
+  --radius: 0.375rem;
   --font-ui-sans:
     'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui,
     -apple-system, sans-serif;
 }
 
 .dark {
-  --background: #0a0e17;
+  --background: #070b12;
   --foreground: #edf2fc;
-  --card: #0f1623;
+  --card: #0c1220;
   --card-foreground: #edf2fc;
-  --popover: #0f1623;
+  --popover: #0c1220;
   --popover-foreground: #edf2fc;
-  --primary: #60a5fa;
-  --primary-foreground: #0a0e17;
-  --secondary: #162032;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #131c2e;
   --secondary-foreground: #93c5fd;
-  --muted: #131b2b;
-  --muted-foreground: #94a3b8;
-  --accent: #182234;
+  --muted: #101827;
+  --muted-foreground: #8ea0ba;
+  --accent: #152035;
   --accent-foreground: #f1f5f9;
-  --border: #1e293b;
-  --input: #233044;
-  --ring: #60a5fa;
-  --sidebar: #0d131f;
-  --sidebar-foreground: #cbd5e1;
-  --sidebar-primary: #60a5fa;
-  --sidebar-primary-foreground: #0a0e17;
-  --sidebar-accent: rgba(96, 165, 250, 0.14);
+  --border: #1a2538;
+  --input: #223048;
+  --ring: #3b82f6;
+  --sidebar: #090e18;
+  --sidebar-foreground: #c4d0e3;
+  --sidebar-primary: #3b82f6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(59, 130, 246, 0.14);
   --sidebar-accent-foreground: #93c5fd;
-  --sidebar-border: #1a2436;
-  --sidebar-ring: #60a5fa;
+  --sidebar-border: #172133;
+  --sidebar-ring: #3b82f6;
 }
 
-/* OpenRouter-style restrained tabular numbers for tables & console metrics */
+/* ==========================================================================
+ * Precision Shell Chrome — breaks away from stock New API rounded-card bloat
+ * ========================================================================== */
+
+/* Crisp hairline header with frosted depth */
+header.sticky {
+  border-bottom: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--background) 86%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+/* Flatten inset sheet into a clean architectural frame instead of a floating bubble */
+[data-slot='sidebar-inset'] {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  box-shadow: none;
+  background-color: var(--background);
+}
+
+/* Compact sidebar rail with signature 2px cobalt-to-cyan active indicator */
+[data-slot='sidebar-group'] {
+  padding: 0.375rem 0.5rem;
+}
+
+[data-slot='sidebar-group'] + [data-slot='sidebar-group'] {
+  margin-top: 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--sidebar-border);
+}
+
+[data-slot='sidebar-group-label'] {
+  height: 1.5rem;
+  padding-inline: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+[data-slot='sidebar-menu-button'] {
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+[data-slot='sidebar-menu-button'][data-active='true'] {
+  position: relative;
+  font-weight: 600;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--primary) 13%, transparent) 0%,
+    color-mix(in srgb, var(--primary) 4%, transparent) 100%
+  );
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+.dark [data-slot='sidebar-menu-button'][data-active='true'] {
+  background: linear-gradient(
+    90deg,
+    rgba(59, 130, 246, 0.2) 0%,
+    rgba(14, 165, 233, 0.04) 100%
+  );
+  box-shadow: inset 2px 0 0 #38bdf8;
+}
+
+/* Precision hairline cards — tighter spatial rhythm & sharper geometry */
+[data-slot='card'] {
+  border-radius: 0.5rem;
+  box-shadow: none;
+  --tw-ring-color: var(--border);
+}
+
+.dark [data-slot='card'] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+[data-slot='card-header'] {
+  padding-inline: 1rem;
+}
+
+[data-slot='card-content'] {
+  padding-inline: 1rem;
+}
+
+/* Tabular numerals for tables & console metrics */
 table td,
 table th {
   font-variant-numeric: tabular-nums;

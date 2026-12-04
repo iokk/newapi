@@ -14,7 +14,6 @@ import {
   Headset,
   Key,
   Plug,
-  Settings,
   ShieldCheck,
   User,
   Wallet,
@@ -81,7 +80,7 @@ function pickVisibleLinks(
 }
 
 export function resolveUserSidebarView(
-  pathname: string,
+  _pathname: string,
   rootNavGroups: NavGroup[],
   isAdmin: boolean,
   t: TFunction
@@ -90,59 +89,6 @@ export function resolveUserSidebarView(
   if (isAdmin) return null
 
   const visibleUrls = collectVisibleUrls(rootNavGroups)
-
-  // Settings & Support drill-in view (shared by normal users and admins)
-  if (isUserSettingsPath(pathname)) {
-    const settingsNavGroups: NavGroup[] = [
-      {
-        id: 'user-account',
-        title: t('Account & Security'),
-        items: pickVisibleLinks(
-          [
-            {
-              title: t('Profile'),
-              url: '/profile',
-              icon: User,
-            },
-            {
-              title: t('Security & Access'),
-              url: '/security',
-              icon: ShieldCheck,
-            },
-          ],
-          visibleUrls
-        ),
-      },
-      {
-        id: 'user-support',
-        title: t('Support'),
-        items: pickVisibleLinks(
-          [
-            {
-              title: t('Contact Support'),
-              url: '/contact',
-              icon: Headset,
-            },
-          ],
-          visibleUrls
-        ),
-      },
-    ].filter((group) => group.items.length > 0)
-
-    return {
-      key: USER_SETTINGS_VIEW_ID,
-      view: {
-        id: USER_SETTINGS_VIEW_ID,
-        pathPattern: USER_SETTINGS_PATH_PATTERN,
-        parent: {
-          to: '/dashboard/overview',
-          label: 'Back to Workspace',
-        },
-        getNavGroups: () => settingsNavGroups,
-      },
-      navGroups: settingsNavGroups,
-    }
-  }
 
   const workspaceItems: NavItem[] = pickVisibleLinks(
     [
@@ -191,25 +137,28 @@ export function resolveUserSidebarView(
     workspaceItems.push(chatPresetsItem)
   }
 
-  const firstVisibleSettingsUrl = USER_SETTINGS_PATHS.find((path) =>
-    visibleUrls.has(path)
+  // Flat Account & Support group — keeps Profile, Security, and Contact Support
+  // one click away with zero drill-in trap and zero duplicate Contact Support link.
+  const accountSupportItems: NavItem[] = pickVisibleLinks(
+    [
+      {
+        title: t('Profile'),
+        url: '/profile',
+        icon: User,
+      },
+      {
+        title: t('Security & Access'),
+        url: '/security',
+        icon: ShieldCheck,
+      },
+      {
+        title: t('Contact Support'),
+        url: '/contact',
+        icon: Headset,
+      },
+    ],
+    visibleUrls
   )
-  if (firstVisibleSettingsUrl) {
-    workspaceItems.push({
-      title: t('Settings'),
-      url: firstVisibleSettingsUrl,
-      activeUrls: [...USER_SETTINGS_PATHS],
-      icon: Settings,
-    })
-  }
-
-  if (visibleUrls.has('/contact')) {
-    workspaceItems.push({
-      title: t('Contact Support'),
-      url: '/contact',
-      icon: Headset,
-    })
-  }
 
   const navGroups: NavGroup[] = []
   if (workspaceItems.length > 0) {
@@ -217,6 +166,13 @@ export function resolveUserSidebarView(
       id: 'workspace',
       title: t('Workspace'),
       items: workspaceItems,
+    })
+  }
+  if (accountSupportItems.length > 0) {
+    navGroups.push({
+      id: 'account-support',
+      title: t('Settings & Support'),
+      items: accountSupportItems,
     })
   }
 
