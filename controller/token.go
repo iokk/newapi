@@ -296,6 +296,34 @@ func GetTokenUsage(c *gin.Context) {
 	})
 }
 
+// CUSTOM(brand): enforce token group authorization at token creation/update boundary.
+func validateTokenGroupPermission(c *gin.Context, requestedGroup string) bool {
+	group := strings.TrimSpace(requestedGroup)
+	if group == "" {
+		return true
+	}
+	if c.GetInt("role") >= common.RoleAdminUser {
+		return true
+	}
+	userGroup, err := getTokenRequestUserGroup(c)
+	if err != nil {
+		common.ApiError(c, err)
+		return false
+	}
+	if group == "auto" {
+		if service.GroupInUserUsableGroups(userGroup, "auto") || len(service.GetUserAutoGroup(userGroup)) > 0 {
+			return true
+		}
+		common.ApiErrorT(c, "Group {{group}} is unavailable or unauthorized", map[string]any{"group": group})
+		return false
+	}
+	if !service.IsUserSelectableGroup(userGroup, group) {
+		common.ApiErrorT(c, "Group {{group}} is unavailable or unauthorized", map[string]any{"group": group})
+		return false
+	}
+	return true
+}
+
 func AddToken(c *gin.Context) {
 	request := tokenRequest{}
 	err := c.ShouldBindJSON(&request)
@@ -331,6 +359,9 @@ func AddToken(c *gin.Context) {
 	}
 	if int(count) >= maxTokens {
 		common.ApiErrorT(c, "Maximum number of tokens reached ({{max}})", map[string]any{"max": maxTokens})
+		return
+	}
+	if !validateTokenGroupPermission(c, token.Group) {
 		return
 	}
 	if token.Group == "auto" {
@@ -448,6 +479,11 @@ func UpdateToken(c *gin.Context) {
 	if statusOnly != "" {
 		cleanToken.Status = token.Status
 	} else {
+		if strings.TrimSpace(token.Group) != strings.TrimSpace(cleanToken.Group) {
+			if !validateTokenGroupPermission(c, token.Group) {
+				return
+			}
+		}
 		// If you add more fields, please also update token.Update()
 		cleanToken.Name = token.Name
 		cleanToken.ExpiredTime = token.ExpiredTime

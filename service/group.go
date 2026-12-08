@@ -11,8 +11,23 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// CUSTOM(brand): hard code-level guard preventing internal/test groups from leaking
+// to ordinary users even if misconfigured in global UserUsableGroups.
+func IsInternalRestrictedGroup(groupName, desc string) bool {
+	name := strings.TrimSpace(groupName)
+	if name == "临时测试" || strings.HasPrefix(name, "内部") {
+		return true
+	}
+	return strings.Contains(desc, "内部测试") || strings.Contains(desc, "请勿调用")
+}
+
 func GetUserUsableGroups(userGroup string) map[string]string {
 	groupsCopy := setting.GetUserUsableGroupsCopy()
+	for k, desc := range groupsCopy {
+		if k != userGroup && IsInternalRestrictedGroup(k, desc) {
+			delete(groupsCopy, k)
+		}
+	}
 	if userGroup != "" {
 		specialSettings, b := ratio_setting.GetGroupRatioSetting().GroupSpecialUsableGroup.Get(userGroup)
 		if b {
