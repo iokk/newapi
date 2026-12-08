@@ -518,17 +518,13 @@ var (
 
 // applyWorkBuddyProtocolDefaults assigns model-appropriate endpoint & api protocol
 // for WorkBuddy models.json entries unless explicitly overridden in the template:
-// - gpt-*    -> openai-responses (/v1/responses)
-// - claude-* -> anthropic        (/v1/messages)
-// - others   -> chat completions (/v1/chat/completions)
+// - gpt-* (non-image) -> api="openai-responses", url="{apiBase}/v1" (WorkBuddy appends /responses for chat and /chat/completions for Test Connection)
+// - others (incl. claude-*) -> Chat Completions "{apiBase}/v1/chat/completions" (WorkBuddy custom models only recognize OpenAI Responses vs Chat Completions)
 func applyWorkBuddyProtocolDefaults(entry map[string]any, modelID, apiBase string) {
 	lower := strings.ToLower(strings.TrimSpace(modelID))
 	defaultAPI, defaultPath := "", "/v1/chat/completions"
-	switch {
-	case strings.HasPrefix(lower, "gpt-") && !strings.Contains(lower, "image"):
-		defaultAPI, defaultPath = "openai-responses", "/v1/responses"
-	case strings.HasPrefix(lower, "claude-"):
-		defaultAPI, defaultPath = "anthropic", "/v1/messages"
+	if strings.HasPrefix(lower, "gpt-") && !strings.Contains(lower, "image") {
+		defaultAPI, defaultPath = "openai-responses", "/v1"
 	}
 	if _, hasURL := entry["url"]; !hasURL {
 		entry["url"] = apiBase + defaultPath

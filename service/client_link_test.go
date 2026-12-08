@@ -725,17 +725,17 @@ func TestWorkBuddyProtocolAutoMatchAndSnapshotFilter(t *testing.T) {
 		byID[e["id"].(string)] = e
 	}
 
-	// Curated & auto-appended GPT models -> openai-responses + /v1/responses
+	// Curated & auto-appended GPT models -> openai-responses + /v1 base (supports both /v1/responses chat & /v1/chat/completions test connection)
 	assert.Equal(t, "openai-responses", byID["gpt-6.2-sol"]["api"])
-	assert.Equal(t, "https://api.example.com/v1/responses", byID["gpt-6.2-sol"]["url"])
+	assert.Equal(t, "https://api.example.com/v1", byID["gpt-6.2-sol"]["url"])
 	assert.Equal(t, "openai-responses", byID["gpt-6.3-pro"]["api"])
-	assert.Equal(t, "https://api.example.com/v1/responses", byID["gpt-6.3-pro"]["url"])
+	assert.Equal(t, "https://api.example.com/v1", byID["gpt-6.3-pro"]["url"])
 
-	// Curated & auto-appended Claude models -> anthropic + /v1/messages
-	assert.Equal(t, "anthropic", byID["claude-sonnet-5-5"]["api"])
-	assert.Equal(t, "https://api.example.com/v1/messages", byID["claude-sonnet-5-5"]["url"])
-	assert.Equal(t, "anthropic", byID["claude-haiku-5-5"]["api"])
-	assert.Equal(t, "https://api.example.com/v1/messages", byID["claude-haiku-5-5"]["url"])
+	// Curated & auto-appended Claude models -> /v1/chat/completions (WorkBuddy custom models do not support api="anthropic")
+	assert.Nil(t, byID["claude-sonnet-5-5"]["api"])
+	assert.Equal(t, "https://api.example.com/v1/chat/completions", byID["claude-sonnet-5-5"]["url"])
+	assert.Nil(t, byID["claude-haiku-5-5"]["api"])
+	assert.Equal(t, "https://api.example.com/v1/chat/completions", byID["claude-haiku-5-5"]["url"])
 
 	// DeepSeek / Gemini -> default /v1/chat/completions without overriding api
 	assert.Equal(t, "https://api.example.com/v1/chat/completions", byID["deepseek-v4.1-flash"]["url"])

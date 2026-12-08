@@ -612,6 +612,46 @@ func TestOaiResponsesStreamHandlerKeepsNonSGLangCreatedAt(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `1786588600.0`)
 }
 
+func TestOaiResponsesStreamHandlerDropsResponseMetadata(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() {
+		constant.StreamingTimeout = oldTimeout
+	})
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	c.Set(common.RequestIdKey, "drop-response-metadata-test")
+
+	info := &relaycommon.RelayInfo{
+		DisablePing: true,
+		ChannelMeta: &relaycommon.ChannelMeta{ChannelType: constant.ChannelTypeOpenAI, UpstreamModelName: "gpt-6.2-sol"},
+	}
+	resp := &http.Response{
+		StatusCode: http.StatusOK,
+		Body: io.NopCloser(strings.NewReader(
+			"event: response.created\ndata: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\",\"output\":[]}}\n\n" +
+				"event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"sequence_number\":1,\"delta\":\"OK\"}\n\n" +
+				"event: response.metadata\ndata: {\"type\":\"response.metadata\",\"sequence_number\":2,\"response_id\":\"resp_1\",\"metadata\":{\"openai_chatgpt_moderation_metadata\":{}}}\n\n" +
+				"event: response.completed\ndata: {\"type\":\"response.completed\",\"sequence_number\":3,\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":5,\"output_tokens\":2,\"total_tokens\":7}}}\n\n",
+		)),
+		Header: http.Header{"Content-Type": []string{"text/event-stream"}},
+	}
+
+	usage, apiErr := OaiResponsesStreamHandler(c, info, resp)
+	require.Nil(t, apiErr)
+	require.NotNil(t, usage)
+	assert.Equal(t, 5, usage.PromptTokens)
+	assert.Equal(t, 2, usage.CompletionTokens)
+	body := w.Body.String()
+	assert.Contains(t, body, `event: response.output_text.delta`)
+	assert.Contains(t, body, `event: response.completed`)
+	assert.NotContains(t, body, `response.metadata`)
+	assert.NotContains(t, body, `openai_chatgpt_moderation_metadata`)
+}
+
 // A converted hosted web search reaches Azure and Xinference Chat Completions
 // as web_search_options, like OpenAI; the upstream decides whether it applies.
 // Azure Responses bills web search by tool_usage.web_search.num_requests (Bing

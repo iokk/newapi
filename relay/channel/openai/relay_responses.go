@@ -85,6 +85,10 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 			sr.Error(err)
 			return
 		}
+		if streamResponse.Type == "response.metadata" {
+			// Drop non-standard upstream moderation metadata events that crash strict OpenAI SDK accumulators (e.g. WorkBuddy).
+			return
+		}
 		if streamResponse.Response != nil {
 			data = string(rewriteSGLangResponsesCreatedAt(info, []byte(data), "response.created_at", streamResponse.Response.CreatedAt))
 		}
