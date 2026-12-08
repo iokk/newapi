@@ -396,7 +396,7 @@ func ClientConfigBody(userID int, target string, tokenID int) ([]byte, error) {
 	}
 	filtered := make([]map[string]any, 0, len(entries))
 	seen := make(map[string]struct{}, len(entries))
-	defaultURL := ClientLinkAPIBase() + "/v1/chat/completions" // CUSTOM(brand): use API gateway base
+	apiBase := ClientLinkAPIBase() // CUSTOM(brand): use API gateway base
 	for _, e := range entries {
 		id, _ := e["id"].(string)
 		if allowed != nil {
@@ -408,17 +408,16 @@ func ClientConfigBody(userID int, target string, tokenID int) ([]byte, error) {
 			seen[id] = struct{}{}
 		}
 		e["apiKey"] = apiKey
-		if _, hasURL := e["url"]; !hasURL {
-			e["url"] = defaultURL
-		}
+		applyWorkBuddyProtocolDefaults(e, id, apiBase)
 		filtered = append(filtered, e)
 	}
 	for _, id := range extraAllowedChatModels(allowed, seen, "") {
-		filtered = append(filtered, map[string]any{
+		entry := map[string]any{
 			"id":     id,
 			"apiKey": apiKey,
-			"url":    defaultURL,
-		})
+		}
+		applyWorkBuddyProtocolDefaults(entry, id, apiBase)
+		filtered = append(filtered, entry)
 	}
 	if len(filtered) == 0 {
 		return nil, ErrClientLinkUnavailable
@@ -517,11 +516,54 @@ var (
 	}
 )
 
+// applyWorkBuddyProtocolDefaults assigns model-appropriate endpoint & api protocol
+// for WorkBuddy models.json entries unless explicitly overridden in the template:
+// - gpt-*    -> openai-responses (/v1/responses)
+// - claude-* -> anthropic        (/v1/messages)
+// - others   -> chat completions (/v1/chat/completions)
+func applyWorkBuddyProtocolDefaults(entry map[string]any, modelID, apiBase string) {
+	lower := strings.ToLower(strings.TrimSpace(modelID))
+	defaultAPI, defaultPath := "", "/v1/chat/completions"
+	switch {
+	case strings.HasPrefix(lower, "gpt-") && !strings.Contains(lower, "image"):
+		defaultAPI, defaultPath = "openai-responses", "/v1/responses"
+	case strings.HasPrefix(lower, "claude-"):
+		defaultAPI, defaultPath = "anthropic", "/v1/messages"
+	}
+	if _, hasURL := entry["url"]; !hasURL {
+		entry["url"] = apiBase + defaultPath
+	}
+	if defaultAPI != "" {
+		if _, hasAPI := entry["api"]; !hasAPI {
+			entry["api"] = defaultAPI
+		}
+	}
+}
+
+// isDateSnapshotModel detects date-pinned snapshot suffixes like "-1017", "-260628",
+// or "-20250514" so raw upstream snapshots don't leak into auto-appended client lists.
+func isDateSnapshotModel(lowerID string) bool {
+	idx := strings.LastIndexByte(lowerID, '-')
+	if idx < 0 || idx == len(lowerID)-1 {
+		return false
+	}
+	suffix := lowerID[idx+1:]
+	if len(suffix) != 4 && len(suffix) != 6 && len(suffix) != 8 {
+		return false
+	}
+	for i := 0; i < len(suffix); i++ {
+		if suffix[i] < '0' || suffix[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // isClientLinkChatModel reports whether modelID is a text/chat model suitable
 // for auto-appending into coding/chat clients (WorkBuddy, DSH, Claude, Codex).
 func isClientLinkChatModel(modelID string) bool {
 	id := strings.ToLower(strings.TrimSpace(modelID))
-	if id == "" {
+	if id == "" || isDateSnapshotModel(id) {
 		return false
 	}
 	for _, p := range clientLinkNonChatPrefixes {

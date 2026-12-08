@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation } from '@tanstack/react-query'
-import { Download, Link2, RefreshCw, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Download, Link2, RefreshCw, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BrandManualConfigCard } from '@/branding/client-config' // CUSTOM(brand): F3 inline manual snippets
@@ -49,14 +49,39 @@ type TargetPanelProps = {
   shareEnabled: boolean
 }
 
+// Coyote-time session cache: preserves generated prompts across tab switches
+const promptSessionCache = new Map<string, string>()
+const COYOTE_COOLDOWN_MS = 600
+const HITSTOP_MS = 75
+const IMPACT_FRAME_MS = 260
+
 export function TargetPanel(props: TargetPanelProps) {
   const { t } = useTranslation()
   const { systemName } = useSystemConfig()
   const { copyToClipboard } = useCopyToClipboard()
-  const [prompt, setPrompt] = useState('')
+  const cacheKey = `${props.target}:${props.tokenId}`
+  const [prompt, setPrompt] = useState(() => promptSessionCache.get(cacheKey) ?? '')
   const [shareUrl, setShareUrl] = useState('')
+  const [impactActive, setImpactActive] = useState(false)
+  const [justCopied, setJustCopied] = useState(false)
+  const lastTriggerRef = useRef(0)
+  const timersRef = useRef<number[]>([])
   const product = CLIENT_PRODUCTS[props.target]
   const downloadMeta = getBrandDownloadMeta(props.target, t) // CUSTOM(brand): target-specific download clarity
+
+  useEffect(() => {
+    setPrompt(promptSessionCache.get(cacheKey) ?? '')
+    setImpactActive(false)
+    setJustCopied(false)
+  }, [cacheKey])
+
+  useEffect(
+    () => () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id))
+      timersRef.current = []
+    },
+    []
+  )
 
   const promptMutation = useMutation({
     mutationFn: () => createClientLink(props.target, false, props.tokenId),
@@ -67,11 +92,30 @@ export function TargetPanel(props: TargetPanelProps) {
         link.guide_url,
         systemName
       )
-      setPrompt(text)
+      promptSessionCache.set(cacheKey, text)
       void copyToClipboard(text)
+      // Hitstop (75ms) -> Impact frame (260ms high-contrast flash) -> calm settled state
+      const t1 = window.setTimeout(() => {
+        setPrompt(text)
+        setImpactActive(true)
+        setJustCopied(true)
+        const t2 = window.setTimeout(() => setImpactActive(false), IMPACT_FRAME_MS)
+        const t3 = window.setTimeout(() => setJustCopied(false), 2600)
+        timersRef.current.push(t2, t3)
+      }, HITSTOP_MS)
+      timersRef.current.push(t1)
     },
     onError: (error) => handleServerError(error),
   })
+
+  const handleGeneratePrompt = () => {
+    const now = Date.now()
+    if (promptMutation.isPending || now - lastTriggerRef.current < COYOTE_COOLDOWN_MS) {
+      return
+    }
+    lastTriggerRef.current = now
+    promptMutation.mutate()
+  }
   const shareMutation = useMutation({
     mutationFn: () => createClientLink(props.target, true, 0),
     onSuccess: (link) => setShareUrl(link.landing_url),
@@ -121,20 +165,62 @@ export function TargetPanel(props: TargetPanelProps) {
           </div>
         </CardHeader>
         <CardContent className='space-y-3'>
-          <Button
-            onClick={() => promptMutation.mutate()}
-            disabled={promptMutation.isPending}
-          >
-            <Sparkles />
-            {t('Generate prompt')}
-          </Button>
-          {prompt !== '' && (
-            <div className='flex items-start gap-2'>
+          {props.target === 'workbuddy' && (
+            <div className='flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground'>
+              <span className='rounded border bg-muted/40 px-2 py-0.5 font-mono'>
+                GPT-6 → Responses
+              </span>
+              <span className='rounded border bg-muted/40 px-2 py-0.5 font-mono'>
+                Claude → Messages
+              </span>
+              <span className='rounded border bg-muted/40 px-2 py-0.5 font-mono'>
+                DeepSeek / GLM / Gemini → Chat
+              </span>
+            </div>
+          )}
+          <div className='flex flex-wrap items-center gap-2.5'>
+            <Button
+              onClick={handleGeneratePrompt}
+              disabled={promptMutation.isPending}
+              className='transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
+            >
+              <Sparkles />
+              {t('Generate prompt')}
+            </Button>
+            {justCopied && (
+              <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 transition-opacity duration-200 dark:text-emerald-400'>
+                <Check className='size-3.5' />
+                {t('Generated & copied — paste into {{product}}', { product })}
+              </span>
+            )}
+          </div>
+          {promptMutation.isPending && (
+            <div
+              aria-busy='true'
+              aria-label={t('Generating setup prompt')}
+              className='space-y-2 rounded-md border bg-muted/30 p-3'
+            >
+              <div className='h-3.5 w-3/4 animate-pulse rounded bg-muted' />
+              <div className='h-3.5 w-full animate-pulse rounded bg-muted' />
+              <div className='h-3.5 w-1/2 animate-pulse rounded bg-muted' />
+            </div>
+          )}
+          {!promptMutation.isPending && prompt !== '' && (
+            <div
+              className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
+                impactActive
+                  ? 'scale-[1.005] bg-emerald-500/10 ring-2 ring-emerald-500/70'
+                  : 'bg-transparent ring-0'
+              }`}
+            >
               <Textarea
                 readOnly
                 value={prompt}
                 rows={3}
                 aria-label={t('Setup prompt')}
+                className={
+                  impactActive ? 'border-emerald-500/60' : undefined
+                }
               />
               <CopyButton value={prompt} variant='outline' />
             </div>

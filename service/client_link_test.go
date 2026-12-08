@@ -689,3 +689,65 @@ func TestClientLinkAPIBaseAndDualHostDedup(t *testing.T) {
 	cs.ApiInfoEnabled = false
 	assert.Equal(t, "https://ai.example.com", ClientLinkAPIBase())
 }
+
+func TestWorkBuddyProtocolAutoMatchAndSnapshotFilter(t *testing.T) {
+	user := setupClientLinkTest(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}, &model.Ability{}))
+
+	*operation_setting.GetClientLinkSetting() = operation_setting.ClientLinkSetting{
+		Enabled: true,
+		WorkBuddyModels: `[
+			{"id":"gpt-6.2-sol"},
+			{"id":"claude-sonnet-5-5"},
+			{"id":"deepseek-v4.1-flash"},
+			{"id":"gpt-custom","url":"https://custom.example/v1/chat/completions","api":"openai"}
+		]`,
+		DshKeyEnv: "NEWAPI_API_KEY",
+	}
+
+	ch := &model.Channel{Name: "live", Status: common.ChannelStatusEnabled}
+	require.NoError(t, model.DB.Create(ch).Error)
+	for _, m := range []string{
+		"gpt-6.2-sol", "claude-sonnet-5-5", "deepseek-v4.1-flash", "gpt-custom",
+		"gpt-6.3-pro", "claude-haiku-5-5", "gemini-4-argon",
+		"deepseek-v4.1-flash-1017", "claude-sonnet-20250514", "doubao-seedance-260628",
+	} {
+		require.NoError(t, model.DB.Create(&model.Ability{Group: "default", Model: m, ChannelId: ch.Id, Enabled: true}).Error)
+	}
+
+	body, err := ClientConfigBody(user.Id, "workbuddy", 0)
+	require.NoError(t, err)
+	var entries []map[string]any
+	require.NoError(t, common.Unmarshal(body, &entries))
+
+	byID := make(map[string]map[string]any, len(entries))
+	for _, e := range entries {
+		byID[e["id"].(string)] = e
+	}
+
+	// Curated & auto-appended GPT models -> openai-responses + /v1/responses
+	assert.Equal(t, "openai-responses", byID["gpt-6.2-sol"]["api"])
+	assert.Equal(t, "https://api.example.com/v1/responses", byID["gpt-6.2-sol"]["url"])
+	assert.Equal(t, "openai-responses", byID["gpt-6.3-pro"]["api"])
+	assert.Equal(t, "https://api.example.com/v1/responses", byID["gpt-6.3-pro"]["url"])
+
+	// Curated & auto-appended Claude models -> anthropic + /v1/messages
+	assert.Equal(t, "anthropic", byID["claude-sonnet-5-5"]["api"])
+	assert.Equal(t, "https://api.example.com/v1/messages", byID["claude-sonnet-5-5"]["url"])
+	assert.Equal(t, "anthropic", byID["claude-haiku-5-5"]["api"])
+	assert.Equal(t, "https://api.example.com/v1/messages", byID["claude-haiku-5-5"]["url"])
+
+	// DeepSeek / Gemini -> default /v1/chat/completions without overriding api
+	assert.Equal(t, "https://api.example.com/v1/chat/completions", byID["deepseek-v4.1-flash"]["url"])
+	assert.Nil(t, byID["deepseek-v4.1-flash"]["api"])
+	assert.Equal(t, "https://api.example.com/v1/chat/completions", byID["gemini-4-argon"]["url"])
+
+	// Explicit template url/api must be preserved
+	assert.Equal(t, "https://custom.example/v1/chat/completions", byID["gpt-custom"]["url"])
+	assert.Equal(t, "openai", byID["gpt-custom"]["api"])
+
+	// Date-pinned snapshots must NOT leak into auto-appended list
+	assert.NotContains(t, byID, "deepseek-v4.1-flash-1017")
+	assert.NotContains(t, byID, "claude-sonnet-20250514")
+	assert.NotContains(t, byID, "doubao-seedance-260628")
+}

@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation } from '@tanstack/react-query'
-import { Terminal } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Terminal } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -31,6 +31,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -42,11 +43,33 @@ type TerminalInstallCardProps = {
   tokenId: number
 }
 
+const commandSessionCache = new Map<string, string>()
+
 // One-step terminal install: the command downloads the server-rendered script
 // and runs it, so no AI client is needed and the key never leaves the machine.
 export function TerminalInstallCard(props: TerminalInstallCardProps) {
   const { t } = useTranslation()
-  const [command, setCommand] = useState('')
+  const { copyToClipboard } = useCopyToClipboard()
+  const cacheKey = `${props.target}:${props.tokenId}`
+  const [command, setCommand] = useState(() => commandSessionCache.get(cacheKey) ?? '')
+  const [impactActive, setImpactActive] = useState(false)
+  const [justCopied, setJustCopied] = useState(false)
+  const lastTriggerRef = useRef(0)
+  const timersRef = useRef<number[]>([])
+
+  useEffect(() => {
+    setCommand(commandSessionCache.get(cacheKey) ?? '')
+    setImpactActive(false)
+    setJustCopied(false)
+  }, [cacheKey])
+
+  useEffect(
+    () => () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id))
+      timersRef.current = []
+    },
+    []
+  )
 
   const commandMutation = useMutation({
     mutationFn: async () => {
@@ -63,12 +86,29 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
         props.target === 'workbuddy'
           ? `bash <(curl -sS ${window.location.origin}/i/${code}/${file})`
           : `iex (irm ${window.location.origin}/i/${code}/${file})`
-      setCommand(shell)
+      commandSessionCache.set(cacheKey, shell)
+      void copyToClipboard(shell)
+      const t1 = window.setTimeout(() => {
+        setCommand(shell)
+        setImpactActive(true)
+        setJustCopied(true)
+        const t2 = window.setTimeout(() => setImpactActive(false), 260)
+        const t3 = window.setTimeout(() => setJustCopied(false), 2600)
+        timersRef.current.push(t2, t3)
+      }, 75)
+      timersRef.current.push(t1)
     },
     onError: (error) => handleServerError(error),
   })
 
   if (props.target !== 'workbuddy') return null
+
+  const handleGenerateCommand = () => {
+    const now = Date.now()
+    if (commandMutation.isPending || now - lastTriggerRef.current < 600) return
+    lastTriggerRef.current = now
+    commandMutation.mutate()
+  }
 
   return (
     <Card>
@@ -81,16 +121,37 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className='space-y-3'>
-        <Button
-          variant='outline'
-          onClick={() => commandMutation.mutate()}
-          disabled={commandMutation.isPending}
-        >
-          <Terminal />
-          {t('Generate install command')}
-        </Button>
-        {command !== '' && (
-          <div className='flex items-start gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button
+            variant='outline'
+            onClick={handleGenerateCommand}
+            disabled={commandMutation.isPending}
+            className='transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
+          >
+            <Terminal />
+            {t('Generate install command')}
+          </Button>
+          {justCopied && (
+            <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'>
+              <Check className='size-3' />
+              {t('Copied')}
+            </span>
+          )}
+        </div>
+        {commandMutation.isPending && (
+          <div aria-busy='true' className='space-y-2 rounded-md border bg-muted/30 p-3'>
+            <div className='h-3.5 w-4/5 animate-pulse rounded bg-muted' />
+            <div className='h-3.5 w-2/5 animate-pulse rounded bg-muted' />
+          </div>
+        )}
+        {!commandMutation.isPending && command !== '' && (
+          <div
+            className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
+              impactActive
+                ? 'scale-[1.005] bg-emerald-500/10 ring-2 ring-emerald-500/70'
+                : 'bg-transparent ring-0'
+            }`}
+          >
             <Textarea
               readOnly
               value={command}

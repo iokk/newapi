@@ -7757,6 +7757,8 @@
     "Copy setup prompt": "Copy setup prompt",
     "Paste it into {{product}} on your computer. It sets up the API for you, and your key never appears in the prompt.": "Paste it into {{product}} on your computer. It sets up the API for you, and your key never appears in the prompt.",
     "Auto-sync on model updates": "Auto-sync on model updates",
+    "Generated & copied — paste into {{product}}": "Generated & copied — paste into {{product}}",
+    "Generating setup prompt": "Generating setup prompt",
     "When the platform adds or updates models, generate and paste this prompt again to refresh your local {{product}} model list without touching other providers.": "When the platform adds or updates models, simply click \"Generate prompt\" below and paste it once into {{product}} to auto-sync the latest model list without touching other providers.",
     "Generate prompt": "Generate prompt",
     "Setup prompt": "Setup prompt",
