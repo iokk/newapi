@@ -29,6 +29,7 @@ import { getClientApiKeys } from '../api'
 type ApiKeySelectorProps = {
   value: number
   onValueChange: (value: number) => void
+  compact?: boolean // CUSTOM(brand): compact inline mode inside unified workbench HUD
 }
 
 export function ApiKeySelector(props: ApiKeySelectorProps) {
@@ -54,8 +55,19 @@ export function ApiKeySelector(props: ApiKeySelectorProps) {
   }, [keys.data, t])
 
   return (
-    <div className='mb-4 max-w-xl space-y-2'>
-      <Label htmlFor='client-api-key'>{t('API Key')}</Label>
+    <div
+      className={
+        props.compact ? 'min-w-0 flex-1 space-y-1.5' : 'mb-4 max-w-xl space-y-2'
+      }
+    >
+      <Label
+        htmlFor='client-api-key'
+        className={
+          props.compact ? 'text-muted-foreground text-xs font-medium' : undefined
+        }
+      >
+        {t('API Key')}
+      </Label>
       <Combobox
         id='client-api-key'
         aria-label={t('API Key')}
@@ -67,7 +79,7 @@ export function ApiKeySelector(props: ApiKeySelectorProps) {
         className='w-full'
       />
       {keys.isError && (
-        <p className='text-muted-foreground text-sm' role='alert'>
+        <p className='text-muted-foreground text-xs' role='alert'>
           {t('Could not load API keys. You can still use automatic keys.')}
         </p>
       )}

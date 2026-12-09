@@ -8095,6 +8095,14 @@
     "Copy OpenAI Base URL (/v1)": "复制 OpenAI 接口地址 (/v1)",
     "Copied Base URL": "已复制接口地址",
     "Copied model ID": "已复制模型 ID",
-    "OpenAI / Universal": "OpenAI / 通用"
+    "OpenAI / Universal": "OpenAI / 通用",
+    "API Endpoint": "接口地址",
+    "Recommended · Zero secret exposure": "推荐 · 不暴露明文密钥",
+    "Alternative setup methods (choose one if needed)": "其他接入方式（按需任选其一）",
+    "Connect Cursor in 3 steps": "3 步接入 Cursor",
+    "Connect Cherry Studio & OpenAI-compatible clients": "接入 Cherry Studio 及 OpenAI 兼容客户端",
+    "Fill in the OpenAI-compatible Base URL, your API key, and model IDs in Cursor Settings.": "在 Cursor 设置中填入接口地址、API 密钥和模型 ID 即可开始使用。",
+    "Works with Cherry Studio, Chatbox, Open WebUI, and any client that supports the OpenAI /v1 protocol.": "适用于 Cherry Studio、Chatbox、Open WebUI 及任意支持 OpenAI /v1 协议的客户端。",
+    "Pick an existing key in the API Key selector above, or create one first.": "请先在上方「API 密钥」下拉框选择一个具体密钥，或前往新建密钥。"
   }
 }
