@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation } from '@tanstack/react-query'
-import { Check, ShieldCheck, Terminal } from 'lucide-react'
+import { Check, Terminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -39,6 +39,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 
 import type { ClientTarget } from '../api'
 import { CLIENT_PRODUCTS } from '../lib/prompt'
+import { ClientBrandIcon } from './client-brand-icon'
 
 type InstallerOS = 'unix' | 'windows'
 
@@ -172,25 +173,33 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
         type='button'
         onClick={() => handleSwitchOS('unix')}
         aria-pressed={os === 'unix'}
-        className={`rounded px-2 py-0.5 transition-colors ${
+        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors ${
           os === 'unix'
             ? 'bg-background text-foreground font-medium shadow-xs'
             : 'text-muted-foreground hover:text-foreground'
         }`}
       >
-        macOS / Linux
+        <Terminal className='size-3 shrink-0 opacity-80' aria-hidden='true' />
+        <span>macOS / Linux</span>
       </button>
       <button
         type='button'
         onClick={() => handleSwitchOS('windows')}
         aria-pressed={os === 'windows'}
-        className={`rounded px-2 py-0.5 transition-colors ${
+        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors ${
           os === 'windows'
             ? 'bg-background text-foreground font-medium shadow-xs'
             : 'text-muted-foreground hover:text-foreground'
         }`}
       >
-        Windows
+        <svg
+          aria-hidden='true'
+          viewBox='0 0 16 16'
+          className='size-3 shrink-0 fill-current opacity-80'
+        >
+          <path d='M1 2.5 7.2 1.6v5.9H1V2.5zm7.2-1 6.8-1v7H8.2v-6zM1 8.5h6.2v5.9L1 13.5V8.5zm7.2 0H15v7l-6.8-1v-6z' />
+        </svg>
+        <span>Windows</span>
       </button>
     </div>
   )
@@ -232,12 +241,9 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
       <div className='space-y-3'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
-            <ShieldCheck
-              className='text-primary size-4 shrink-0'
-              aria-hidden='true'
-            />
+            <ClientBrandIcon client={props.target} size={18} />
             <span className='text-sm font-semibold tracking-tight'>
-              {t('One-step auto-setup & self-heal')}
+              {product} · {t('One-step auto-setup & self-heal')}
             </span>
             <Badge
               variant='secondary'

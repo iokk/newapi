@@ -17,7 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation } from '@tanstack/react-query'
-import { Check, Download, Link2, RefreshCw, Sparkles } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Check,
+  Download,
+  Link2,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,7 +43,6 @@ import { handleServerError } from '@/lib/handle-server-error'
 import {
   createClientLink,
   saveClientConfig,
-  type ClientProtocolRule,
   type ClientTarget,
   type ClientTargetProtocolSummary,
 } from '../api'
@@ -60,19 +66,6 @@ function formatProtocolLabel(protocol: string): string {
     default:
       return 'Chat'
   }
-}
-
-function formatProtocolRules(
-  rules: ClientProtocolRule[] | undefined,
-  translatedTag: string
-): string | null {
-  if (!rules || rules.length === 0) return null
-  return rules
-    .map((r) => {
-      const proto = formatProtocolLabel(r.protocol)
-      return `${r.family} → ${proto}${r.translated ? ` (${translatedTag})` : ''}`
-    })
-    .join(' · ')
 }
 
 // Coyote-time session cache: preserves generated prompts across tab switches
@@ -155,10 +148,7 @@ export function TargetPanel(props: TargetPanelProps) {
   const showShareRow =
     props.shareEnabled &&
     (props.target === 'workbuddy' || props.target === 'dsh')
-  const protocolRulesText = formatProtocolRules(
-    props.protocolSummary?.rules,
-    t('Gateway translated')
-  )
+  const protocolRules = props.protocolSummary?.rules ?? []
 
   return (
     <div className='space-y-4'>
@@ -272,13 +262,34 @@ export function TargetPanel(props: TargetPanelProps) {
               )}
             </span>
           </div>
-          {protocolRulesText && (
-            <span
+          {protocolRules.length > 0 && (
+            <div
               data-testid='client-protocol-rules'
-              className='shrink-0 font-mono text-[11px] opacity-85'
+              className='flex flex-wrap items-center gap-1.5 font-mono text-[11px]'
             >
-              {protocolRulesText}
-            </span>
+              {protocolRules.map((rule) => (
+                <span
+                  key={`${rule.family}-${rule.protocol}`}
+                  className='border-border/70 bg-background/70 inline-flex items-center gap-1 rounded border px-1.5 py-0.5'
+                >
+                  {rule.translated ? (
+                    <ArrowLeftRight
+                      className='size-3 shrink-0 text-sky-500'
+                      aria-hidden='true'
+                    />
+                  ) : (
+                    <span
+                      aria-hidden='true'
+                      className='size-1.5 shrink-0 rounded-full bg-emerald-500'
+                    />
+                  )}
+                  <span>
+                    {rule.family} → {formatProtocolLabel(rule.protocol)}
+                    {rule.translated ? ` (${t('Gateway translated')})` : ''}
+                  </span>
+                </span>
+              ))}
+            </div>
           )}
         </div>
       </Card>

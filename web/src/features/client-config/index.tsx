@@ -35,11 +35,15 @@ import { cn } from '@/lib/utils' // CUSTOM(brand)
 
 import { getClientLinkOptions, type ClientTarget } from './api'
 import { ApiKeySelector } from './components/api-key-selector'
+import {
+  ClientBrandIcon,
+  type UnifiedClientId,
+} from './components/client-brand-icon'
 import { TargetPanel } from './components/target-panel'
 import { CLIENT_PRODUCTS } from './lib/prompt'
 
 // CUSTOM(brand): unify all auto & OpenAI-compatible clients into one top-level workbench ordered by developer frequency
-type UnifiedClientTab = ClientTarget | 'cursor' | 'cherry-studio'
+type UnifiedClientTab = UnifiedClientId
 
 const AUTO_TARGETS: ClientTarget[] = ['workbuddy', 'claude', 'codex', 'dsh']
 const UNIFIED_TABS: UnifiedClientTab[] = [
@@ -174,9 +178,14 @@ export function ClientConfig() {
                       key={tab}
                       value={tab}
                       disabled={isAutoTarget(tab) ? !ready[tab] : false}
-                      className='px-3 py-1.5 text-xs sm:text-sm'
+                      className='group/tab gap-1.5 px-3 py-1.5 text-xs sm:text-sm data-[active]:ring-1 data-[active]:ring-primary/35'
                     >
-                      {getTabLabel(tab)}
+                      <ClientBrandIcon
+                        client={tab}
+                        size={16}
+                        active={activeTab === tab}
+                      />
+                      <span>{getTabLabel(tab)}</span>
                     </TabsTrigger>
                   ))}
                 </TabsList>

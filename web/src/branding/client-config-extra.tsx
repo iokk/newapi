@@ -7,7 +7,7 @@ published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 */
 import { useQuery } from '@tanstack/react-query'
-import { ArrowUpRight, KeyRound, Sparkles } from 'lucide-react'
+import { ArrowUpRight, KeyRound } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -15,6 +15,7 @@ import { CopyButton } from '@/components/copy-button'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import type { SystemStatus } from '@/features/auth/types'
+import { ClientBrandIcon } from '@/features/client-config/components/client-brand-icon'
 import type { ApiInfoItem } from '@/features/dashboard/types'
 import type { ApiKey } from '@/features/keys/types'
 import { getUserModels } from '@/lib/api'
@@ -184,10 +185,7 @@ export function BrandClientConfigExtra({
       <div className='border-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5'>
         <div className='space-y-0.5'>
           <div className='flex flex-wrap items-center gap-2'>
-            <Sparkles
-              className='text-primary size-4 shrink-0'
-              aria-hidden='true'
-            />
+            <ClientBrandIcon client={activeClient} size={18} />
             <h2 className='text-sm font-semibold tracking-tight'>{heading}</h2>
             <Badge
               variant='secondary'
