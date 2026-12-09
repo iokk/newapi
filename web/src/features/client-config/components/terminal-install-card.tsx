@@ -41,6 +41,7 @@ import type { ClientTarget } from '../api'
 type TerminalInstallCardProps = {
   target: ClientTarget
   tokenId: number
+  embedded?: boolean // CUSTOM(brand): render as a compact hairline row inside the unified secondary list
 }
 
 const commandSessionCache = new Map<string, string>()
@@ -110,6 +111,82 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
     commandMutation.mutate()
   }
 
+  const outputBlock = (
+    <>
+      {commandMutation.isPending && (
+        <div
+          aria-busy='true'
+          className='bg-muted/30 space-y-2 rounded-md border p-3'
+        >
+          <div className='bg-muted h-3.5 w-4/5 animate-pulse rounded' />
+          <div className='bg-muted h-3.5 w-2/5 animate-pulse rounded' />
+        </div>
+      )}
+      {!commandMutation.isPending && command !== '' && (
+        <div
+          className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
+            impactActive
+              ? 'scale-[1.005] bg-emerald-500/10 ring-2 ring-emerald-500/70'
+              : 'bg-transparent ring-0'
+          }`}
+        >
+          <Textarea
+            readOnly
+            value={command}
+            rows={2}
+            aria-label={t('Install command')}
+            className='font-mono text-xs'
+          />
+          <CopyButton value={command} variant='outline' />
+        </div>
+      )}
+    </>
+  )
+
+  if (props.embedded) {
+    return (
+      <div className='space-y-3 px-4 py-3.5'>
+        <div className='flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between'>
+          <div className='flex min-w-0 items-start gap-2.5'>
+            <Terminal
+              className='text-muted-foreground mt-0.5 size-4 shrink-0'
+              aria-hidden='true'
+            />
+            <div className='min-w-0 space-y-0.5'>
+              <div className='text-sm font-medium'>
+                {t('One-step install (no AI needed)')}
+              </div>
+              <p className='text-muted-foreground text-xs leading-relaxed'>
+                {t(
+                  'Copy this command and run it in Terminal on your computer. It backs up and merges the config itself.'
+                )}
+              </p>
+            </div>
+          </div>
+          <div className='flex shrink-0 items-center gap-2'>
+            {justCopied && (
+              <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'>
+                <Check className='size-3' />
+                {t('Copied')}
+              </span>
+            )}
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={handleGenerateCommand}
+              disabled={commandMutation.isPending}
+              className='h-8 text-xs'
+            >
+              <Terminal className='size-3.5' aria-hidden='true' />
+              {t('Generate install command')}
+            </Button>
+          </div>
+        </div>
+        {outputBlock}
+      </div>
+    )
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -138,30 +215,7 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
             </span>
           )}
         </div>
-        {commandMutation.isPending && (
-          <div aria-busy='true' className='space-y-2 rounded-md border bg-muted/30 p-3'>
-            <div className='h-3.5 w-4/5 animate-pulse rounded bg-muted' />
-            <div className='h-3.5 w-2/5 animate-pulse rounded bg-muted' />
-          </div>
-        )}
-        {!commandMutation.isPending && command !== '' && (
-          <div
-            className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
-              impactActive
-                ? 'scale-[1.005] bg-emerald-500/10 ring-2 ring-emerald-500/70'
-                : 'bg-transparent ring-0'
-            }`}
-          >
-            <Textarea
-              readOnly
-              value={command}
-              rows={2}
-              aria-label={t('Install command')}
-              className='font-mono text-xs'
-            />
-            <CopyButton value={command} variant='outline' />
-          </div>
-        )}
+        {outputBlock}
       </CardContent>
     </Card>
   )

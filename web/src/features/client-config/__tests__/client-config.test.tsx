@@ -371,6 +371,13 @@ describe('responsive client tabs', () => {
 
     const list = await screen.findByRole('tablist')
     expect(list).toHaveClass('flex-wrap', 'h-auto')
-    expect(screen.getAllByRole('tab')).toHaveLength(4)
+    expect(screen.getAllByRole('tab')).toHaveLength(6)
+    expect(
+      screen.getByRole('tab', { name: 'WorkBuddy' })
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Cursor' })).toBeVisible()
+    expect(
+      screen.getByRole('tab', { name: 'Cherry Studio / Universal' })
+    ).toBeVisible()
   })
 })

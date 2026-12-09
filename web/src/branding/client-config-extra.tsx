@@ -68,9 +68,18 @@ function resolveOpenAiBaseUrl(status?: SystemStatus | null): string {
   return `${baseUrl}/v1`
 }
 
-export function BrandClientConfigExtra({ tokenId }: { tokenId: number }) {
+export function BrandClientConfigExtra({
+  tokenId,
+  client,
+}: {
+  tokenId: number
+  client?: ExtraClientTarget
+}) {
   const { t } = useTranslation()
-  const [activeClient, setActiveClient] = useState<ExtraClientTarget>('cursor')
+  const [internalClient, setInternalClient] =
+    useState<ExtraClientTarget>('cursor')
+  const activeClient = client ?? internalClient
+  const isIntegratedTab = client !== undefined
 
   // Subscribe to cached status & client API keys without issuing duplicate requests
   const statusQuery = useQuery<SystemStatus | null>({
@@ -119,66 +128,119 @@ export function BrandClientConfigExtra({ tokenId }: { tokenId: number }) {
     { id: 'cherry-studio', label: t('Cherry Studio / Universal') },
   ]
 
+  let heading = t('Cursor & Cherry Studio (OpenAI Compatible)')
+  let subtitle = t(
+    '3-step manual setup for Cursor, Cherry Studio, and any OpenAI-compatible client.'
+  )
+  if (isIntegratedTab) {
+    if (activeClient === 'cursor') {
+      heading = t('Connect Cursor in 3 steps')
+      subtitle = t(
+        'Fill in the OpenAI-compatible Base URL, your API key, and model IDs in Cursor Settings.'
+      )
+    } else {
+      heading = t('Connect Cherry Studio & OpenAI-compatible clients')
+      subtitle = t(
+        'Works with Cherry Studio, Chatbox, Open WebUI, and any client that supports the OpenAI /v1 protocol.'
+      )
+    }
+  }
+
+  let keyDetailNode = (
+    <code className='text-muted-foreground block truncate pl-7 font-mono text-xs select-all'>
+      {displayKey}
+    </code>
+  )
+  if (selectedKey) {
+    keyDetailNode = (
+      <code className='text-foreground block truncate pl-7 font-mono text-xs select-all'>
+        {selectedKey.key}
+      </code>
+    )
+  } else if (isIntegratedTab) {
+    keyDetailNode = (
+      <p className='text-muted-foreground pl-7 text-xs'>
+        {t(
+          'Pick an existing key in the API Key selector above, or create one first.'
+        )}
+      </p>
+    )
+  }
+
   return (
     <section
       aria-label={t('OpenAI-Compatible Clients')}
-      className='bg-card mt-6 rounded-xl border p-4 sm:p-5'
+      className={cn(
+        'border-border bg-card relative overflow-hidden rounded-lg border',
+        !isIntegratedTab && 'mt-6'
+      )}
     >
-      <div className='flex flex-wrap items-center justify-between gap-3'>
+      {/* Subtle 2px precision hairline top edge matching console HUD cards */}
+      <div
+        aria-hidden='true'
+        className='from-primary via-sky-500/70 to-transparent h-[2px] w-full bg-gradient-to-r'
+      />
+
+      <div className='border-border flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5'>
         <div className='space-y-0.5'>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             <Sparkles
               className='text-primary size-4 shrink-0'
               aria-hidden='true'
             />
-            <h2 className='text-sm font-semibold'>
-              {t('Cursor & Cherry Studio (OpenAI Compatible)')}
-            </h2>
+            <h2 className='text-sm font-semibold tracking-tight'>{heading}</h2>
+            <Badge
+              variant='secondary'
+              className='h-5 px-1.5 font-normal text-[11px]'
+            >
+              {t('OpenAI / Universal')}
+            </Badge>
           </div>
-          <p className='text-muted-foreground text-xs'>
-            {t(
-              '3-step manual setup for Cursor, Cherry Studio, and any OpenAI-compatible client.'
-            )}
-          </p>
+          <p className='text-muted-foreground text-xs'>{subtitle}</p>
         </div>
 
-        <div
-          role='group'
-          aria-label={t('OpenAI-Compatible Clients')}
-          className='bg-muted inline-flex rounded-lg p-0.5'
-        >
-          {clientTabs.map((tab) => {
-            const isActive = activeClient === tab.id
-            return (
-              <Button
-                key={tab.id}
-                type='button'
-                size='sm'
-                variant={isActive ? 'default' : 'ghost'}
-                aria-pressed={isActive}
-                onClick={() => setActiveClient(tab.id)}
-                className='h-7 px-3 text-xs'
-              >
-                {tab.label}
-              </Button>
-            )
-          })}
-        </div>
+        {!isIntegratedTab && (
+          <div
+            role='group'
+            aria-label={t('OpenAI-Compatible Clients')}
+            className='bg-muted inline-flex rounded-lg p-0.5'
+          >
+            {clientTabs.map((tab) => {
+              const isActive = activeClient === tab.id
+              return (
+                <Button
+                  key={tab.id}
+                  type='button'
+                  size='sm'
+                  variant={isActive ? 'default' : 'ghost'}
+                  aria-pressed={isActive}
+                  onClick={() => setInternalClient(tab.id)}
+                  className='h-7 px-3 text-xs'
+                >
+                  {tab.label}
+                </Button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
-      <div className='mt-4 grid gap-3'>
+      <div className='divide-border divide-y'>
         {/* Step 1: Base URL */}
-        <div className='bg-muted/35 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5'>
+        <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3.5'>
           <div className='min-w-0 space-y-1'>
             <div className='flex items-center gap-2'>
-              <Badge variant='secondary' className='h-5 px-1.5 text-[10px]'>
+              <Badge
+                variant='secondary'
+                className='size-5 justify-center px-0 font-mono text-[11px]'
+              >
                 1
               </Badge>
               <span className='text-xs font-medium'>
                 {t('Base URL (OpenAI Compatible)')}
               </span>
             </div>
-            <code className='text-foreground block truncate font-mono text-xs select-all'>
+            <code className='text-foreground block truncate pl-7 font-mono text-xs select-all'>
               {openAiBaseUrl}
             </code>
           </div>
@@ -192,10 +254,13 @@ export function BrandClientConfigExtra({ tokenId }: { tokenId: number }) {
         </div>
 
         {/* Step 2: API Key */}
-        <div className='bg-muted/35 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5'>
+        <div className='flex flex-wrap items-center justify-between gap-3 px-4 py-3.5'>
           <div className='min-w-0 space-y-1'>
             <div className='flex flex-wrap items-center gap-2'>
-              <Badge variant='secondary' className='h-5 px-1.5 text-[10px]'>
+              <Badge
+                variant='secondary'
+                className='size-5 justify-center px-0 font-mono text-[11px]'
+              >
                 2
               </Badge>
               <span className='text-xs font-medium'>{t('API Key')}</span>
@@ -205,38 +270,47 @@ export function BrandClientConfigExtra({ tokenId }: { tokenId: number }) {
                 </Badge>
               )}
             </div>
-            <code className='text-foreground block truncate font-mono text-xs select-all'>
-              {displayKey}
-            </code>
+            {keyDetailNode}
           </div>
           <div className='flex items-center gap-2'>
-            <CopyButton
-              value={displayKey}
-              variant='outline'
-              size='sm'
-              tooltip={t('Copy API Key')}
-              aria-label={`${t('Copy API Key')}: ${displayKey}`}
-            />
+            {(selectedKey || !isIntegratedTab) && (
+              <CopyButton
+                value={displayKey}
+                variant='outline'
+                size='sm'
+                tooltip={t('Copy API Key')}
+                aria-label={`${t('Copy API Key')}: ${displayKey}`}
+              />
+            )}
             {!selectedKey && (
               <a
                 href='/keys'
                 className={cn(
-                  buttonVariants({ variant: 'ghost', size: 'sm' }),
+                  buttonVariants({
+                    variant: isIntegratedTab ? 'outline' : 'ghost',
+                    size: 'sm',
+                  }),
                   'h-8 gap-1 text-xs'
                 )}
               >
                 <KeyRound className='size-3.5' aria-hidden='true' />
                 {t('Manage API Keys')}
-                <ArrowUpRight className='size-3 opacity-70' aria-hidden='true' />
+                <ArrowUpRight
+                  className='size-3 opacity-70'
+                  aria-hidden='true'
+                />
               </a>
             )}
           </div>
         </div>
 
         {/* Step 3: Recommended Models + Setup Instructions */}
-        <div className='bg-muted/35 space-y-2.5 rounded-lg border px-3.5 py-2.5'>
+        <div className='space-y-3 px-4 py-3.5'>
           <div className='flex items-center gap-2'>
-            <Badge variant='secondary' className='h-5 px-1.5 text-[10px]'>
+            <Badge
+              variant='secondary'
+              className='size-5 justify-center px-0 font-mono text-[11px]'
+            >
               3
             </Badge>
             <span className='text-xs font-medium'>
@@ -244,7 +318,7 @@ export function BrandClientConfigExtra({ tokenId }: { tokenId: number }) {
             </span>
           </div>
 
-          <div className='flex flex-wrap gap-1.5'>
+          <div className='flex flex-wrap gap-1.5 pl-7'>
             {recommendedModels.map((model) => (
               <CopyButton
                 key={model}
@@ -260,7 +334,7 @@ export function BrandClientConfigExtra({ tokenId }: { tokenId: number }) {
             ))}
           </div>
 
-          <div className='text-muted-foreground space-y-1 border-t pt-2 text-xs leading-relaxed'>
+          <div className='text-muted-foreground space-y-1 pl-7 text-xs leading-relaxed'>
             {activeClient === 'cursor' ? (
               <>
                 <p>

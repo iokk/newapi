@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { BrandManualConfigCard } from '@/branding/client-config' // CUSTOM(brand): F3 inline manual snippets
 import { getBrandDownloadMeta } from '@/branding/client-config-helpers' // CUSTOM(brand): F2 download clarity
 import { CopyButton } from '@/components/copy-button'
+import { Badge } from '@/components/ui/badge' // CUSTOM(brand)
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -126,58 +127,43 @@ export function TargetPanel(props: TargetPanelProps) {
     onError: (error) => handleServerError(error),
   })
 
+  const showShareRow =
+    props.shareEnabled &&
+    (props.target === 'workbuddy' || props.target === 'dsh')
+
   return (
-    <div className='grid gap-4 lg:grid-cols-2'>
-      <Card className='lg:col-span-2'>
-        <CardHeader>
-          <CardTitle>{t('Copy setup prompt')}</CardTitle>
-          <CardDescription>
+    <div className='space-y-4'>
+      {/* CUSTOM(brand): Primary recommended setup path — single clear focal point with precision hairline */}
+      <Card className='relative gap-0 overflow-hidden py-0'>
+        <div
+          aria-hidden='true'
+          className='from-primary via-sky-500/70 to-transparent h-[2px] w-full bg-gradient-to-r'
+        />
+        <CardHeader className='space-y-1.5 px-4 pt-4 pb-3'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Sparkles
+              className='text-primary size-4 shrink-0'
+              aria-hidden='true'
+            />
+            <CardTitle className='text-sm font-semibold tracking-tight'>
+              {t('Copy setup prompt')}
+            </CardTitle>
+            <Badge
+              variant='secondary'
+              className='h-5 px-1.5 font-normal text-[11px]'
+            >
+              {t('Recommended · Zero secret exposure')}
+            </Badge>
+          </div>
+          <CardDescription className='text-xs leading-relaxed'>
             {t(
               'Paste it into {{product}} on your computer. It sets up the API for you, and your key never appears in the prompt.',
               { product }
             )}
           </CardDescription>
-          <div className='group mt-2 flex items-start gap-2.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-xs transition-colors hover:border-emerald-500/35 hover:bg-emerald-500/10'>
-            <div className='mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'>
-              <RefreshCw
-                className={`size-3.5 transition-transform duration-500 ${
-                  promptMutation.isPending
-                    ? 'animate-spin'
-                    : 'group-hover:rotate-180'
-                }`}
-              />
-            </div>
-            <div className='space-y-0.5 leading-relaxed'>
-              <div className='flex items-center gap-1.5 font-medium text-foreground'>
-                <span className='relative flex size-2'>
-                  <span className='absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75' />
-                  <span className='relative inline-flex size-2 rounded-full bg-emerald-500' />
-                </span>
-                <span>{t('Auto-sync on model updates')}</span>
-              </div>
-              <p className='text-muted-foreground'>
-                {t(
-                  'When the platform adds or updates models, generate and paste this prompt again to refresh your local {{product}} model list without touching other providers.',
-                  { product }
-                )}
-              </p>
-            </div>
-          </div>
         </CardHeader>
-        <CardContent className='space-y-3'>
-          {props.target === 'workbuddy' && (
-            <div className='flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground'>
-              <span className='rounded border bg-muted/40 px-2 py-0.5 font-mono'>
-                GPT-6 → Responses
-              </span>
-              <span className='rounded border bg-muted/40 px-2 py-0.5 font-mono'>
-                Claude → Messages
-              </span>
-              <span className='rounded border bg-muted/40 px-2 py-0.5 font-mono'>
-                DeepSeek / GLM / Gemini → Chat
-              </span>
-            </div>
-          )}
+
+        <CardContent className='space-y-3 px-4 pt-0 pb-4'>
           <div className='flex flex-wrap items-center gap-2.5'>
             <Button
               onClick={handleGeneratePrompt}
@@ -194,17 +180,19 @@ export function TargetPanel(props: TargetPanelProps) {
               </span>
             )}
           </div>
+
           {promptMutation.isPending && (
             <div
               aria-busy='true'
               aria-label={t('Generating setup prompt')}
-              className='space-y-2 rounded-md border bg-muted/30 p-3'
+              className='bg-muted/30 space-y-2 rounded-md border p-3'
             >
-              <div className='h-3.5 w-3/4 animate-pulse rounded bg-muted' />
-              <div className='h-3.5 w-full animate-pulse rounded bg-muted' />
-              <div className='h-3.5 w-1/2 animate-pulse rounded bg-muted' />
+              <div className='bg-muted h-3.5 w-3/4 animate-pulse rounded' />
+              <div className='bg-muted h-3.5 w-full animate-pulse rounded' />
+              <div className='bg-muted h-3.5 w-1/2 animate-pulse rounded' />
             </div>
           )}
+
           {!promptMutation.isPending && prompt !== '' && (
             <div
               className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
@@ -219,74 +207,138 @@ export function TargetPanel(props: TargetPanelProps) {
                 rows={3}
                 aria-label={t('Setup prompt')}
                 className={
-                  impactActive ? 'border-emerald-500/60' : undefined
+                  impactActive ? 'border-emerald-500/60 font-mono text-xs' : 'font-mono text-xs'
                 }
               />
               <CopyButton value={prompt} variant='outline' />
             </div>
           )}
         </CardContent>
+
+        <div className='border-border bg-muted/25 text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t px-4 py-2.5 text-xs'>
+          <div className='flex min-w-0 items-center gap-2'>
+            <RefreshCw
+              className={`size-3.5 shrink-0 ${
+                promptMutation.isPending ? 'animate-spin' : ''
+              }`}
+              aria-hidden='true'
+            />
+            <span className='leading-relaxed'>
+              {t(
+                'When the platform adds or updates models, generate and paste this prompt again to refresh your local {{product}} model list without touching other providers.',
+                { product }
+              )}
+            </span>
+          </div>
+          {props.target === 'workbuddy' && (
+            <span className='shrink-0 font-mono text-[11px] opacity-80'>
+              GPT-6 → Responses · Claude → Messages · DeepSeek / GLM / Gemini → Chat
+            </span>
+          )}
+        </div>
       </Card>
 
-      <TerminalInstallCard target={props.target} tokenId={props.tokenId} />
+      {/* CUSTOM(brand): Unified secondary setup options — single hairline list instead of 4 competing cards */}
+      <Card className='gap-0 overflow-hidden py-0'>
+        <div className='border-border flex items-center justify-between border-b px-4 py-2.5'>
+          <h3 className='text-muted-foreground text-xs font-medium'>
+            {t('Alternative setup methods (choose one if needed)')}
+          </h3>
+        </div>
+        <div className='divide-border divide-y'>
+          <TerminalInstallCard
+            target={props.target}
+            tokenId={props.tokenId}
+            embedded
+          />
 
-      {(props.target === 'claude' || props.target === 'codex') && (
-        <CCSwitchCard target={props.target} tokenId={props.tokenId} />
-      )}
+          {(props.target === 'claude' || props.target === 'codex') && (
+            <CCSwitchCard
+              target={props.target}
+              tokenId={props.tokenId}
+              embedded
+            />
+          )}
 
-      {props.shareEnabled &&
-        (props.target === 'workbuddy' || props.target === 'dsh') && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('Share with friends')}</CardTitle>
-              <CardDescription>
-                {t(
-                  'Friends can open the link without an account, copy the prompt and get started. Their new accounts are linked to you.'
-                )}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className='space-y-3'>
-              <Button
-                variant='outline'
-                onClick={() => shareMutation.mutate()}
-                disabled={shareMutation.isPending}
-              >
-                <Link2 />
-                {t('Generate share link')}
-              </Button>
+          {showShareRow && (
+            <div className='space-y-3 px-4 py-3.5'>
+              <div className='flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between'>
+                <div className='flex min-w-0 items-start gap-2.5'>
+                  <Link2
+                    className='text-muted-foreground mt-0.5 size-4 shrink-0'
+                    aria-hidden='true'
+                  />
+                  <div className='min-w-0 space-y-0.5'>
+                    <div className='text-sm font-medium'>
+                      {t('Share with friends')}
+                    </div>
+                    <p className='text-muted-foreground text-xs leading-relaxed'>
+                      {t(
+                        'Friends can open the link without an account, copy the prompt and get started. Their new accounts are linked to you.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => shareMutation.mutate()}
+                  disabled={shareMutation.isPending}
+                  className='h-8 shrink-0 text-xs'
+                >
+                  <Link2 className='size-3.5' aria-hidden='true' />
+                  {t('Generate share link')}
+                </Button>
+              </div>
               {shareUrl !== '' && (
                 <div className='flex items-center gap-2'>
                   <Input
                     readOnly
                     value={shareUrl}
                     aria-label={t('Share link')}
+                    className='font-mono text-xs'
                   />
                   <CopyButton value={shareUrl} variant='outline' />
                 </div>
               )}
-            </CardContent>
-          </Card>
-        )}
+            </div>
+          )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('Download config file')}</CardTitle>
-          <CardDescription>{downloadMeta.description}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            variant='outline'
-            onClick={() => downloadMutation.mutate()}
-            disabled={downloadMutation.isPending}
-          >
-            <Download />
-            {t('Download')}
-          </Button>
-        </CardContent>
+          <div className='flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between'>
+            <div className='flex min-w-0 items-start gap-2.5'>
+              <Download
+                className='text-muted-foreground mt-0.5 size-4 shrink-0'
+                aria-hidden='true'
+              />
+              <div className='min-w-0 space-y-0.5'>
+                <div className='text-sm font-medium'>
+                  {t('Download config file')}
+                </div>
+                <p className='text-muted-foreground text-xs leading-relaxed'>
+                  {downloadMeta.description}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => downloadMutation.mutate()}
+              disabled={downloadMutation.isPending}
+              className='h-8 shrink-0 text-xs'
+            >
+              <Download className='size-3.5' aria-hidden='true' />
+              {t('Download')}
+            </Button>
+          </div>
+
+          {/* CUSTOM(brand): collapsible inline manual configuration snippet */}
+          <BrandManualConfigCard
+            target={props.target}
+            tokenId={props.tokenId}
+            embedded
+          />
+        </div>
       </Card>
-
-      {/* CUSTOM(brand): collapsible inline manual configuration snippet */}
-      <BrandManualConfigCard target={props.target} tokenId={props.tokenId} />
     </div>
   )
 }

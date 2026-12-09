@@ -8095,6 +8095,14 @@
     "Copy OpenAI Base URL (/v1)": "Copy OpenAI Base URL (/v1)",
     "Copied Base URL": "Copied Base URL",
     "Copied model ID": "Copied model ID",
-    "OpenAI / Universal": "OpenAI / Universal"
+    "OpenAI / Universal": "OpenAI / Universal",
+    "API Endpoint": "API Endpoint",
+    "Recommended · Zero secret exposure": "Recommended · Zero secret exposure",
+    "Alternative setup methods (choose one if needed)": "Alternative setup methods (choose one if needed)",
+    "Connect Cursor in 3 steps": "Connect Cursor in 3 steps",
+    "Connect Cherry Studio & OpenAI-compatible clients": "Connect Cherry Studio & OpenAI-compatible clients",
+    "Fill in the OpenAI-compatible Base URL, your API key, and model IDs in Cursor Settings.": "Fill in the OpenAI-compatible Base URL, your API key, and model IDs in Cursor Settings.",
+    "Works with Cherry Studio, Chatbox, Open WebUI, and any client that supports the OpenAI /v1 protocol.": "Works with Cherry Studio, Chatbox, Open WebUI, and any client that supports the OpenAI /v1 protocol.",
+    "Pick an existing key in the API Key selector above, or create one first.": "Pick an existing key in the API Key selector above, or create one first."
   }
 }

@@ -146,6 +146,33 @@ describe('BrandClientConfigExtra', () => {
       screen.getByRole('button', { name: 'Copy model ID: gpt-5.4' })
     ).toBeInTheDocument()
   })
+
+  it('hides duplicate client switcher and placeholder key copy when embedded in unified Cursor tab', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    queryClient.setQueryData(STATUS_QUERY_KEY, {
+      api_info_enabled: true,
+      api_info: [{ url: 'https://api.bozzii.com/' }],
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BrandClientConfigExtra tokenId={0} client='cursor' />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText('Connect Cursor in 3 steps')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Cherry Studio / Universal' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Copy API Key/ })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Manage API Keys/ })
+    ).toHaveAttribute('href', '/keys')
+  })
 })
 
 describe('BrandCommandMenuExtensions', () => {

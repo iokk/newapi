@@ -134,6 +134,7 @@ function buildManualSnippet(
 export function BrandManualConfigCard(props: {
   target: ClientTarget
   tokenId: number
+  embedded?: boolean
 }) {
   const { t } = useTranslation()
   const { status } = useStatus()
@@ -152,6 +153,80 @@ export function BrandManualConfigCard(props: {
     onSuccess: (key) => setLoadedKey(key),
     onError: (error) => handleServerError(error),
   })
+
+  const expandedContent = (
+    <div className='space-y-3'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <code className='bg-muted text-foreground rounded px-2 py-0.5 font-mono text-xs'>
+          {snippet.filePath}
+        </code>
+        <div className='flex items-center gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => keyMutation.mutate()}
+            disabled={keyMutation.isPending}
+            className='h-8 text-xs'
+          >
+            {keyMutation.isPending ? (
+              <Loader2 className='size-3.5 animate-spin' />
+            ) : (
+              <KeyRound className='size-3.5' aria-hidden='true' />
+            )}
+            {loadedKey ? t('Refresh API key') : t('Fill my API key')}
+          </Button>
+          <CopyButton value={snippet.content} variant='outline' size='sm' />
+        </div>
+      </div>
+      <pre className='bg-muted/40 text-foreground overflow-x-auto rounded-lg border p-3 font-mono text-xs leading-relaxed'>
+        <code>{snippet.content}</code>
+      </pre>
+    </div>
+  )
+
+  if (props.embedded) {
+    return (
+      <div className='space-y-3 px-4 py-3.5'>
+        <div className='flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between'>
+          <div className='flex min-w-0 items-start gap-2.5'>
+            <Code2
+              className='text-muted-foreground mt-0.5 size-4 shrink-0'
+              aria-hidden='true'
+            />
+            <div className='min-w-0 space-y-0.5'>
+              <div className='text-sm font-medium'>
+                {t('Manual configuration snippet')}
+              </div>
+              <p className='text-muted-foreground text-xs leading-relaxed'>
+                {t('Prefer editing config files directly? View {{path}}.', {
+                  path: snippet.filePath,
+                })}
+              </p>
+            </div>
+          </div>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className='h-8 shrink-0 text-xs'
+          >
+            <span>{expanded ? t('Hide snippet') : t('View snippet')}</span>
+            <ChevronDown
+              className={cn(
+                'size-3.5 transition-transform',
+                expanded && 'rotate-180'
+              )}
+              aria-hidden='true'
+            />
+          </Button>
+        </div>
+        {expanded && expandedContent}
+      </div>
+    )
+  }
 
   return (
     <Card className='lg:col-span-2'>
@@ -185,35 +260,7 @@ export function BrandManualConfigCard(props: {
         </Button>
       </CardHeader>
 
-      {expanded && (
-        <CardContent className='space-y-3'>
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <code className='bg-muted text-foreground rounded px-2 py-0.5 font-mono text-xs'>
-              {snippet.filePath}
-            </code>
-            <div className='flex items-center gap-2'>
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                onClick={() => keyMutation.mutate()}
-                disabled={keyMutation.isPending}
-              >
-                {keyMutation.isPending ? (
-                  <Loader2 className='size-3.5 animate-spin' />
-                ) : (
-                  <KeyRound className='size-3.5' aria-hidden='true' />
-                )}
-                {loadedKey ? t('Refresh API key') : t('Fill my API key')}
-              </Button>
-              <CopyButton value={snippet.content} variant='outline' size='sm' />
-            </div>
-          </div>
-          <pre className='bg-muted/40 text-foreground overflow-x-auto rounded-lg border p-3 font-mono text-xs leading-relaxed'>
-            <code>{snippet.content}</code>
-          </pre>
-        </CardContent>
-      )}
+      {expanded && <CardContent>{expandedContent}</CardContent>}
     </Card>
   )
 }
