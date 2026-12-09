@@ -8103,6 +8103,15 @@
     "Connect Cherry Studio & OpenAI-compatible clients": "Connect Cherry Studio & OpenAI-compatible clients",
     "Fill in the OpenAI-compatible Base URL, your API key, and model IDs in Cursor Settings.": "Fill in the OpenAI-compatible Base URL, your API key, and model IDs in Cursor Settings.",
     "Works with Cherry Studio, Chatbox, Open WebUI, and any client that supports the OpenAI /v1 protocol.": "Works with Cherry Studio, Chatbox, Open WebUI, and any client that supports the OpenAI /v1 protocol.",
-    "Pick an existing key in the API Key selector above, or create one first.": "Pick an existing key in the API Key selector above, or create one first."
+    "Pick an existing key in the API Key selector above, or create one first.": "Pick an existing key in the API Key selector above, or create one first.",
+    "One-step auto-setup & self-heal": "One-step auto-setup & self-heal",
+    "Auto-backup · Auto-fix · 2s live check": "Auto-backup · Auto-fix · 2s live check",
+    "Run one command in {{shell}} to back up old configs, fix protocol/URL conflicts for {{product}}, and run a 2-second live connectivity check automatically.": "Run one command in {{shell}} to back up old configs, fix protocol/URL conflicts for {{product}}, and run a 2-second live connectivity check automatically.",
+    "Generated & copied — run in {{shell}}": "Generated & copied — run in {{shell}}",
+    "Operating system": "Operating system",
+    "Gateway translated": "Gateway translated",
+    "Multi-Protocol Native": "Multi-Protocol Native",
+    "Responses + Chat (Auto)": "Responses + Chat (Auto)",
+    "OpenAI Responses": "OpenAI Responses"
   }
 }

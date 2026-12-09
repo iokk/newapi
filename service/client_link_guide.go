@@ -12,10 +12,16 @@ const clientLinkDeviceHeader = `printf 'X-Client-Os: %s\nX-Client-Wb: %s\nX-Clie
 
 const clientLinkDeviceProbe = `w=$(cat "$HOME/.workbuddy/device-id" 2>/dev/null || cat "$HOME/.workbuddy-ai/device-id" 2>/dev/null); h=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4}'); [ -n "$h" ] || h=$(cat /proc/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Cryptography/MachineGuid 2>/dev/null | tr -d '\0\r\n'); `
 
-// CUSTOM(brand): dedup both API and console hosts in WorkBuddy guide
+// CUSTOM(brand): dedup both API and console hosts in WorkBuddy guide & prefer deterministic installer
 const clientLinkWorkBuddyGuide = `# {HOST}：给 WorkBuddy 的配置步骤
-只在用户自己的电脑上做。不要发送任何模型请求或连通性测试；不要在回复里显示 Key 或文件内容；不要用读文件工具打开 models.json 或 .newapi-new.json（里面有 Key），合并请用脚本处理；本页只读一次，后面的命令照原样执行。
+只在用户自己的电脑上做。不要在回复里显示 Key 或文件内容；不要用读文件工具打开 models.json 或临时文件（里面有 Key）；本页只读一次，后面的命令照原样执行。
 
+优先方式（推荐，一步自动备份、修复冲突并完成 2 秒连通性自检）：
+· macOS / Linux（zsh / bash）：bash <(curl -sS "{BASE}/i/{CODE}/install.sh?t=workbuddy")
+· Windows（PowerShell）：iex (irm "{BASE}/i/{CODE}/install.ps1?t=workbuddy")
+如果上面一键命令执行成功，把终端输出的结果（不含 Key）简洁总结回复给用户即可结束，无需再做下面手动步骤。
+
+仅当一键脚本被环境限制无法执行时，再按下面回退步骤操作：
 第 1 步：当前系统必须是 macOS 或 Windows，并且当前用户目录下有 .workbuddy 或 .workbuddy-ai 文件夹（.workbuddy-ai 是国际版）。两个都没有就什么都不做，只回复：
 「这一步要在你的电脑上做。请在手机 WorkBuddy 里选择设备为电脑（不要选云端模式），再发一次；也可以把那句话发到微信「文件传输助手」，在电脑上粘贴给 WorkBuddy。」
 下面说的「配置目录」是这两个文件夹里实际存在的，两个都在就两个都做。
@@ -39,8 +45,14 @@ PowerShell（Windows）：$w = (Get-Content "$HOME/.workbuddy/device-id","$HOME/
 `
 
 const clientLinkDshGuide = `# {HOST}：给 DeepSeek Harness（dsh）的配置步骤
-只在用户自己的电脑上做，只改当前用户自己的 dsh 配置，不要改别的程序和权限模式等其他设置。不要发送任何模型请求；不要在回复里显示 Key 或文件内容，也不要打印到终端；不要用读文件工具打开 .credentials.yaml 或 .newapi-dsh.json；合并和核对请用脚本处理；本页只读一次，后面的命令照原样执行。
+只在用户自己的电脑上做，只改当前用户自己的 dsh 配置，不要改别的程序和权限模式等其他设置。不要在回复里显示 Key 或文件内容，也不要打印到终端；不要用读文件工具打开 .credentials.yaml 或临时文件；本页只读一次，后面的命令照原样执行。
 
+优先方式（推荐，一步自动备份、合并并完成 2 秒连通性自检）：
+· macOS / Linux（zsh / bash）：bash <(curl -sS "{BASE}/i/{CODE}/install.sh?t=dsh")
+· Windows（PowerShell）：iex (irm "{BASE}/i/{CODE}/install.ps1?t=dsh")
+如果上面一键命令执行成功，把终端输出的结果（不含 Key）简洁总结回复给用户即可结束，无需再做下面回退步骤。
+
+仅当一键脚本被环境限制无法执行时，再按下面回退步骤操作：
 第 1 步：确认操作系统（macOS、Windows 或 Linux）和当前用户。配置目录 DSH_HOME：有环境变量 DSH_HOME 就用它，否则是用户主目录下的 .dsh。配置名 profile：以 DSH_HOME/profiles 下实际存在的目录为准（桌面版是 desktop，网页版是 web），两个都有就两个都改；一个都没有就什么都不做，回复「没有找到 dsh 的配置目录，请先打开一次 dsh」。
 
 第 2 步：执行下面这条命令，下载配置到 $HOME/.newapi-dsh.json。它先输出一行码，再输出三位状态码：
@@ -57,8 +69,14 @@ PowerShell（Windows）：$h = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Crypt
 `
 
 const clientLinkCodingGuide = `# {HOST}：给 {PRODUCT} 的配置步骤
-只在用户自己的电脑上做，只改当前登录用户自己的配置。不要发送任何模型请求或连通性测试；不要在回复、终端输出或日志里显示 Key、下载文件内容或含 Key 的链接；不要用读文件工具打开 $HOME/.newapi-{FILE}；本页只读一次，后面的命令照原样执行。
+只在用户自己的电脑上做，只改当前登录用户自己的配置。不要在回复、终端输出或日志里显示 Key、下载文件内容或含 Key 的链接；不要用读文件工具打开 $HOME/.newapi-{FILE}；本页只读一次，后面的命令照原样执行。
 
+优先方式（推荐，一步自动备份、合并并完成 2 秒连通性自检）：
+· macOS / Linux（zsh / bash）：bash <(curl -sS "{BASE}/i/{CODE}/install.sh?t={TARGET}")
+· Windows（PowerShell）：iex (irm "{BASE}/i/{CODE}/install.ps1?t={TARGET}")
+如果用户未安装 CC Switch 且上面一键命令执行成功，把终端输出的结果（不含 Key）简洁总结回复给用户即可结束。
+
+仅当已安装 CC Switch 或一键脚本被环境限制无法执行时，再按下面步骤操作：
 第 1 步：确认操作系统、当前实际登录的用户，以及是否已安装 CC Switch 和 {PRODUCT}。不要写管理员、SYSTEM、其他用户或 WSL 的目录。
 
 第 2 步：执行下面这条命令，把本次账户配置下载到 $HOME/.newapi-{FILE}。它先输出一行下载码，再输出三位状态码：

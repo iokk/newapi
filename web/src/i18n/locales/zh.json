@@ -8103,6 +8103,15 @@
     "Connect Cherry Studio & OpenAI-compatible clients": "接入 Cherry Studio 及 OpenAI 兼容客户端",
     "Fill in the OpenAI-compatible Base URL, your API key, and model IDs in Cursor Settings.": "在 Cursor 设置中填入接口地址、API 密钥和模型 ID 即可开始使用。",
     "Works with Cherry Studio, Chatbox, Open WebUI, and any client that supports the OpenAI /v1 protocol.": "适用于 Cherry Studio、Chatbox、Open WebUI 及任意支持 OpenAI /v1 协议的客户端。",
-    "Pick an existing key in the API Key selector above, or create one first.": "请先在上方「API 密钥」下拉框选择一个具体密钥，或前往新建密钥。"
+    "Pick an existing key in the API Key selector above, or create one first.": "请先在上方「API 密钥」下拉框选择一个具体密钥，或前往新建密钥。",
+    "One-step auto-setup & self-heal": "一键自动配置并修复",
+    "Auto-backup · Auto-fix · 2s live check": "自动备份 · 冲突自愈 · 2 秒真机自检",
+    "Run one command in {{shell}} to back up old configs, fix protocol/URL conflicts for {{product}}, and run a 2-second live connectivity check automatically.": "在 {{shell}} 运行这一行命令，自动备份旧配置、修复 {{product}} 的协议/地址冲突，并当场完成 2 秒连通性自检。",
+    "Generated & copied — run in {{shell}}": "已生成并复制 — 请在 {{shell}} 运行",
+    "Operating system": "操作系统",
+    "Gateway translated": "网关转译",
+    "Multi-Protocol Native": "多协议原生直通",
+    "Responses + Chat (Auto)": "Responses + Chat（自动匹配）",
+    "OpenAI Responses": "OpenAI Responses"
   }
 }

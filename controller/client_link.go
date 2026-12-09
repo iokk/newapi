@@ -56,7 +56,7 @@ func ClientLinkRedeem(c *gin.Context) {
 	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
 }
 
-// GetClientLinkOptions tells the page which targets and sharing are available.
+// GetClientLinkOptions tells the page which targets, protocols, and sharing are available.
 func GetClientLinkOptions(c *gin.Context) {
 	setting := operation_setting.GetClientLinkSetting()
 	common.ApiSuccess(c, gin.H{
@@ -67,6 +67,8 @@ func GetClientLinkOptions(c *gin.Context) {
 		"claude_ready":    service.ClientLinkTargetReady("claude"),
 		"codex_ready":     service.ClientLinkTargetReady("codex"),
 		"server_address":  service.ClientLinkBase(),
+		"api_base":        service.ClientLinkAPIBase(),
+		"protocols":       service.ClientLinkProtocolSummaries(),
 	})
 }
 
@@ -128,9 +130,10 @@ func DownloadClientConfig(c *gin.Context) {
 	c.Data(http.StatusOK, "application/json; charset=utf-8", body)
 }
 
-// ClientLinkInstallSh serves the macOS one-step installer. It consumes nothing.
+// ClientLinkInstallSh serves the macOS/Linux one-step self-healing installer. It consumes nothing.
 func ClientLinkInstallSh(c *gin.Context) {
-	script, err := service.ClientLinkInstallScript("workbuddy", service.ClientLinkBase(), c.Param("code"))
+	target := c.DefaultQuery("t", "workbuddy")
+	script, err := service.ClientLinkInstallScript(target, service.ClientLinkBase(), c.Param("code"))
 	if err != nil {
 		clientLinkDenied(c, err)
 		return
@@ -138,9 +141,10 @@ func ClientLinkInstallSh(c *gin.Context) {
 	c.Data(http.StatusOK, "text/x-shellscript; charset=utf-8", []byte(script))
 }
 
-// ClientLinkInstallPs1 serves the Windows PowerShell installer. It consumes nothing.
+// ClientLinkInstallPs1 serves the Windows PowerShell one-step self-healing installer. It consumes nothing.
 func ClientLinkInstallPs1(c *gin.Context) {
-	script, err := service.ClientLinkInstallScriptPS1(service.ClientLinkBase(), c.Param("code"))
+	target := c.DefaultQuery("t", "workbuddy")
+	script, err := service.ClientLinkInstallScriptPS1ForTarget(target, service.ClientLinkBase(), c.Param("code"))
 	if err != nil {
 		clientLinkDenied(c, err)
 		return

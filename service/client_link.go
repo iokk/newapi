@@ -516,22 +516,143 @@ var (
 	}
 )
 
-// applyWorkBuddyProtocolDefaults assigns model-appropriate endpoint & api protocol
-// for WorkBuddy models.json entries unless explicitly overridden in the template:
-// - gpt-* (non-image) -> api="openai-responses", url="{apiBase}/v1" (WorkBuddy appends /responses for chat and /chat/completions for Test Connection)
-// - others (incl. claude-*) -> Chat Completions "{apiBase}/v1/chat/completions" (WorkBuddy custom models only recognize OpenAI Responses vs Chat Completions)
-func applyWorkBuddyProtocolDefaults(entry map[string]any, modelID, apiBase string) {
+const (
+	ClientProtocolAnthropicMessages = "anthropic-messages"
+	ClientProtocolOpenAIResponses   = "openai-responses"
+	ClientProtocolOpenAIChat        = "openai-chat"
+)
+
+// ClientProtocolCapabilities declares the protocols each client natively understands,
+// ordered from richest to fallback. ResolveClientProtocol intersects a model's native
+// protocol with this list and falls back to gateway translation when unsupported.
+var ClientProtocolCapabilities = map[string][]string{
+	"claude":    {ClientProtocolAnthropicMessages},
+	"codex":     {ClientProtocolOpenAIResponses},
+	"dsh":       {ClientProtocolAnthropicMessages, ClientProtocolOpenAIResponses, ClientProtocolOpenAIChat},
+	"workbuddy": {ClientProtocolOpenAIResponses, ClientProtocolOpenAIChat},
+}
+
+// ResolvedClientProtocol is the single source of truth for how a client talks to a model.
+type ResolvedClientProtocol struct {
+	Protocol     string `json:"protocol"`
+	Native       string `json:"native"`
+	Translated   bool   `json:"translated"`
+	Path         string `json:"path"`
+	WorkBuddyAPI string `json:"workbuddy_api,omitempty"`
+}
+
+// ClientProtocolRule describes a human-facing protocol rule derived from ResolveClientProtocol.
+type ClientProtocolRule struct {
+	Family     string `json:"family"`
+	Protocol   string `json:"protocol"`
+	Translated bool   `json:"translated"`
+}
+
+// ClientTargetProtocolSummary exposes backend-computed capabilities & rules to the UI.
+type ClientTargetProtocolSummary struct {
+	Capabilities []string             `json:"capabilities"`
+	Rules        []ClientProtocolRule `json:"rules"`
+}
+
+// NativeModelProtocol returns the richest native API protocol for a chat model.
+func NativeModelProtocol(modelID string) string {
 	lower := strings.ToLower(strings.TrimSpace(modelID))
-	defaultAPI, defaultPath := "", "/v1/chat/completions"
-	if strings.HasPrefix(lower, "gpt-") && !strings.Contains(lower, "image") {
-		defaultAPI, defaultPath = "openai-responses", "/v1"
+	switch {
+	case strings.HasPrefix(lower, "claude-"):
+		return ClientProtocolAnthropicMessages
+	case strings.HasPrefix(lower, "gpt-") && !strings.Contains(lower, "image"):
+		return ClientProtocolOpenAIResponses
+	default:
+		return ClientProtocolOpenAIChat
 	}
+}
+
+// ResolveClientProtocol computes (model native protocol ∩ client capabilities).
+// Clients that natively support the model's protocol connect directly; otherwise
+// they use their fallback protocol and the gateway translates transparently.
+func ResolveClientProtocol(target, modelID string) ResolvedClientProtocol {
+	native := NativeModelProtocol(modelID)
+	caps := ClientProtocolCapabilities[target]
+	chosen := ClientProtocolOpenAIChat
+	if len(caps) > 0 {
+		chosen = caps[len(caps)-1]
+		for _, capProto := range caps {
+			if capProto == native {
+				chosen = native
+				break
+			}
+		}
+	}
+	res := ResolvedClientProtocol{
+		Protocol:   chosen,
+		Native:     native,
+		Translated: chosen != native,
+	}
+	switch chosen {
+	case ClientProtocolAnthropicMessages:
+		res.Path = ""
+	case ClientProtocolOpenAIResponses:
+		res.Path = "/v1"
+		if target == "workbuddy" {
+			res.WorkBuddyAPI = "openai-responses"
+		}
+	default:
+		res.Path = "/v1/chat/completions"
+	}
+	return res
+}
+
+// ClientLinkProtocolSummaries returns backend-derived protocol rules per target so UI never drifts.
+func ClientLinkProtocolSummaries() map[string]ClientTargetProtocolSummary {
+	type sample struct {
+		family string
+		model  string
+	}
+	targetSamples := map[string][]sample{
+		"workbuddy": {
+			{family: "GPT", model: "gpt-6.2-sol"},
+			{family: "Claude", model: "claude-opus-5-5"},
+			{family: "DeepSeek / GLM / Gemini", model: "deepseek-v4.1-flash"},
+		},
+		"dsh": {
+			{family: "Claude", model: "claude-opus-5-5"},
+			{family: "GPT", model: "gpt-6.2-sol"},
+			{family: "DeepSeek / Other", model: "deepseek-v4.1-flash"},
+		},
+		"claude": {
+			{family: "Claude", model: "claude-opus-5-5"},
+		},
+		"codex": {
+			{family: "GPT", model: "gpt-6.2-sol"},
+		},
+	}
+	out := make(map[string]ClientTargetProtocolSummary, len(targetSamples))
+	for target, samples := range targetSamples {
+		caps := append([]string(nil), ClientProtocolCapabilities[target]...)
+		rules := make([]ClientProtocolRule, 0, len(samples))
+		for _, s := range samples {
+			r := ResolveClientProtocol(target, s.model)
+			rules = append(rules, ClientProtocolRule{
+				Family:     s.family,
+				Protocol:   r.Protocol,
+				Translated: r.Translated,
+			})
+		}
+		out[target] = ClientTargetProtocolSummary{Capabilities: caps, Rules: rules}
+	}
+	return out
+}
+
+// applyWorkBuddyProtocolDefaults assigns model-appropriate endpoint & api protocol
+// for WorkBuddy models.json entries via ResolveClientProtocol unless explicitly overridden in the template.
+func applyWorkBuddyProtocolDefaults(entry map[string]any, modelID, apiBase string) {
+	resolved := ResolveClientProtocol("workbuddy", modelID)
 	if _, hasURL := entry["url"]; !hasURL {
-		entry["url"] = apiBase + defaultPath
+		entry["url"] = apiBase + resolved.Path
 	}
-	if defaultAPI != "" {
+	if resolved.WorkBuddyAPI != "" {
 		if _, hasAPI := entry["api"]; !hasAPI {
-			entry["api"] = defaultAPI
+			entry["api"] = resolved.WorkBuddyAPI
 		}
 	}
 }
@@ -619,9 +740,9 @@ func filterDshProvidersYAML(raw string, allowed map[string]struct{}) string {
 	}
 	changed := false
 	seen := make(map[string]struct{})
-	var openaiModelsNode, claudeModelsNode *yaml.Node
+	var openaiResponsesNode, openaiChatNode, claudeModelsNode *yaml.Node
 	for i := 0; i+1 < len(providers.Content); i += 2 {
-		providerName := providers.Content[i].Value
+		providerName := strings.ToLower(providers.Content[i].Value)
 		providerNode := providers.Content[i+1]
 		if providerNode.Kind != yaml.MappingNode {
 			continue
@@ -631,12 +752,23 @@ func filterDshProvidersYAML(raw string, allowed map[string]struct{}) string {
 			continue
 		}
 		apiNode := yamlMapValue(providerNode, "api")
-		if (apiNode != nil && strings.Contains(apiNode.Value, "anthropic")) || strings.Contains(providerName, "claude") {
+		apiVal := ""
+		if apiNode != nil {
+			apiVal = strings.ToLower(apiNode.Value)
+		}
+		switch {
+		case strings.Contains(apiVal, "anthropic") || strings.Contains(providerName, "claude"):
 			if claudeModelsNode == nil {
 				claudeModelsNode = modelsNode
 			}
-		} else if openaiModelsNode == nil {
-			openaiModelsNode = modelsNode
+		case strings.Contains(apiVal, "responses"):
+			if openaiResponsesNode == nil {
+				openaiResponsesNode = modelsNode
+			}
+		default:
+			if openaiChatNode == nil {
+				openaiChatNode = modelsNode
+			}
 		}
 		kept := make([]*yaml.Node, 0, len(modelsNode.Content))
 		for _, item := range modelsNode.Content {
@@ -653,9 +785,22 @@ func filterDshProvidersYAML(raw string, allowed map[string]struct{}) string {
 		modelsNode.Content = kept
 	}
 	for _, id := range extraAllowedChatModels(allowed, seen, "") {
-		targetNode := openaiModelsNode
-		if strings.HasPrefix(strings.ToLower(id), "claude-") && claudeModelsNode != nil {
+		resolved := ResolveClientProtocol("dsh", id)
+		var targetNode *yaml.Node
+		switch resolved.Protocol {
+		case ClientProtocolAnthropicMessages:
 			targetNode = claudeModelsNode
+		case ClientProtocolOpenAIResponses:
+			targetNode = openaiResponsesNode
+		default:
+			targetNode = openaiChatNode
+		}
+		if targetNode == nil {
+			if openaiChatNode != nil {
+				targetNode = openaiChatNode
+			} else {
+				targetNode = openaiResponsesNode
+			}
 		}
 		if targetNode == nil {
 			continue

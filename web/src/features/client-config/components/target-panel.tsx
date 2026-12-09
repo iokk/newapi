@@ -26,20 +26,20 @@ import { getBrandDownloadMeta } from '@/branding/client-config-helpers' // CUSTO
 import { CopyButton } from '@/components/copy-button'
 import { Badge } from '@/components/ui/badge' // CUSTOM(brand)
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { createClientLink, saveClientConfig, type ClientTarget } from '../api'
+import {
+  createClientLink,
+  saveClientConfig,
+  type ClientProtocolRule,
+  type ClientTarget,
+  type ClientTargetProtocolSummary,
+} from '../api'
 import { buildClientPrompt, CLIENT_PRODUCTS } from '../lib/prompt'
 import { CCSwitchCard } from './cc-switch-card'
 import { TerminalInstallCard } from './terminal-install-card'
@@ -48,6 +48,31 @@ type TargetPanelProps = {
   target: ClientTarget
   tokenId: number
   shareEnabled: boolean
+  protocolSummary?: ClientTargetProtocolSummary
+}
+
+function formatProtocolLabel(protocol: string): string {
+  switch (protocol) {
+    case 'anthropic-messages':
+      return 'Messages'
+    case 'openai-responses':
+      return 'Responses'
+    default:
+      return 'Chat'
+  }
+}
+
+function formatProtocolRules(
+  rules: ClientProtocolRule[] | undefined,
+  translatedTag: string
+): string | null {
+  if (!rules || rules.length === 0) return null
+  return rules
+    .map((r) => {
+      const proto = formatProtocolLabel(r.protocol)
+      return `${r.family} → ${proto}${r.translated ? ` (${translatedTag})` : ''}`
+    })
+    .join(' · ')
 }
 
 // Coyote-time session cache: preserves generated prompts across tab switches
@@ -130,89 +155,106 @@ export function TargetPanel(props: TargetPanelProps) {
   const showShareRow =
     props.shareEnabled &&
     (props.target === 'workbuddy' || props.target === 'dsh')
+  const protocolRulesText = formatProtocolRules(
+    props.protocolSummary?.rules,
+    t('Gateway translated')
+  )
 
   return (
     <div className='space-y-4'>
-      {/* CUSTOM(brand): Primary recommended setup path — single clear focal point with precision hairline */}
+      {/* CUSTOM(brand): Primary full-auto setup hero — deterministic self-healing terminal script first, AI prompt delegating to same script second */}
       <Card className='relative gap-0 overflow-hidden py-0'>
         <div
           aria-hidden='true'
           className='from-primary via-sky-500/70 to-transparent h-[2px] w-full bg-gradient-to-r'
         />
-        <CardHeader className='space-y-1.5 px-4 pt-4 pb-3'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Sparkles
-              className='text-primary size-4 shrink-0'
-              aria-hidden='true'
+        <CardContent className='divide-border divide-y p-0'>
+          <div className='p-4'>
+            <TerminalInstallCard
+              target={props.target}
+              tokenId={props.tokenId}
+              primary
             />
-            <CardTitle className='text-sm font-semibold tracking-tight'>
-              {t('Copy setup prompt')}
-            </CardTitle>
-            <Badge
-              variant='secondary'
-              className='h-5 px-1.5 font-normal text-[11px]'
-            >
-              {t('Recommended · Zero secret exposure')}
-            </Badge>
-          </div>
-          <CardDescription className='text-xs leading-relaxed'>
-            {t(
-              'Paste it into {{product}} on your computer. It sets up the API for you, and your key never appears in the prompt.',
-              { product }
-            )}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className='space-y-3 px-4 pt-0 pb-4'>
-          <div className='flex flex-wrap items-center gap-2.5'>
-            <Button
-              onClick={handleGeneratePrompt}
-              disabled={promptMutation.isPending}
-              className='transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
-            >
-              <Sparkles />
-              {t('Generate prompt')}
-            </Button>
-            {justCopied && (
-              <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 transition-opacity duration-200 dark:text-emerald-400'>
-                <Check className='size-3.5' />
-                {t('Generated & copied — paste into {{product}}', { product })}
-              </span>
-            )}
           </div>
 
-          {promptMutation.isPending && (
-            <div
-              aria-busy='true'
-              aria-label={t('Generating setup prompt')}
-              className='bg-muted/30 space-y-2 rounded-md border p-3'
-            >
-              <div className='bg-muted h-3.5 w-3/4 animate-pulse rounded' />
-              <div className='bg-muted h-3.5 w-full animate-pulse rounded' />
-              <div className='bg-muted h-3.5 w-1/2 animate-pulse rounded' />
+          <div className='space-y-3 p-4'>
+            <div className='space-y-1'>
+              <div className='flex flex-wrap items-center gap-2'>
+                <Sparkles
+                  className='text-muted-foreground size-4 shrink-0'
+                  aria-hidden='true'
+                />
+                <span className='text-sm font-medium tracking-tight'>
+                  {t('Copy setup prompt')}
+                </span>
+                <Badge
+                  variant='outline'
+                  className='h-5 px-1.5 font-normal text-[11px]'
+                >
+                  {t('Recommended · Zero secret exposure')}
+                </Badge>
+              </div>
+              <p className='text-muted-foreground text-xs leading-relaxed'>
+                {t(
+                  'Paste it into {{product}} on your computer. It sets up the API for you, and your key never appears in the prompt.',
+                  { product }
+                )}
+              </p>
             </div>
-          )}
 
-          {!promptMutation.isPending && prompt !== '' && (
-            <div
-              className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
-                impactActive
-                  ? 'scale-[1.005] bg-emerald-500/10 ring-2 ring-emerald-500/70'
-                  : 'bg-transparent ring-0'
-              }`}
-            >
-              <Textarea
-                readOnly
-                value={prompt}
-                rows={3}
-                aria-label={t('Setup prompt')}
-                className={
-                  impactActive ? 'border-emerald-500/60 font-mono text-xs' : 'font-mono text-xs'
-                }
-              />
-              <CopyButton value={prompt} variant='outline' />
+            <div className='flex flex-wrap items-center gap-2.5'>
+              <Button
+                variant='outline'
+                onClick={handleGeneratePrompt}
+                disabled={promptMutation.isPending}
+                className='transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
+              >
+                <Sparkles />
+                {t('Generate prompt')}
+              </Button>
+              {justCopied && (
+                <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 transition-opacity duration-200 dark:text-emerald-400'>
+                  <Check className='size-3.5' />
+                  {t('Generated & copied — paste into {{product}}', { product })}
+                </span>
+              )}
             </div>
-          )}
+
+            {promptMutation.isPending && (
+              <div
+                aria-busy='true'
+                aria-label={t('Generating setup prompt')}
+                className='bg-muted/30 space-y-2 rounded-md border p-3'
+              >
+                <div className='bg-muted h-3.5 w-3/4 animate-pulse rounded' />
+                <div className='bg-muted h-3.5 w-full animate-pulse rounded' />
+                <div className='bg-muted h-3.5 w-1/2 animate-pulse rounded' />
+              </div>
+            )}
+
+            {!promptMutation.isPending && prompt !== '' && (
+              <div
+                className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
+                  impactActive
+                    ? 'scale-[1.005] bg-emerald-500/10 ring-2 ring-emerald-500/70'
+                    : 'bg-transparent ring-0'
+                }`}
+              >
+                <Textarea
+                  readOnly
+                  value={prompt}
+                  rows={3}
+                  aria-label={t('Setup prompt')}
+                  className={
+                    impactActive
+                      ? 'border-emerald-500/60 font-mono text-xs'
+                      : 'font-mono text-xs'
+                  }
+                />
+                <CopyButton value={prompt} variant='outline' />
+              </div>
+            )}
+          </div>
         </CardContent>
 
         <div className='border-border bg-muted/25 text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t px-4 py-2.5 text-xs'>
@@ -230,15 +272,18 @@ export function TargetPanel(props: TargetPanelProps) {
               )}
             </span>
           </div>
-          {props.target === 'workbuddy' && (
-            <span className='shrink-0 font-mono text-[11px] opacity-80'>
-              GPT-6 → Responses · Claude → Messages · DeepSeek / GLM / Gemini → Chat
+          {protocolRulesText && (
+            <span
+              data-testid='client-protocol-rules'
+              className='shrink-0 font-mono text-[11px] opacity-85'
+            >
+              {protocolRulesText}
             </span>
           )}
         </div>
       </Card>
 
-      {/* CUSTOM(brand): Unified secondary setup options — single hairline list instead of 4 competing cards */}
+      {/* CUSTOM(brand): Unified secondary setup options — single hairline list instead of competing cards */}
       <Card className='gap-0 overflow-hidden py-0'>
         <div className='border-border flex items-center justify-between border-b px-4 py-2.5'>
           <h3 className='text-muted-foreground text-xs font-medium'>
@@ -246,12 +291,6 @@ export function TargetPanel(props: TargetPanelProps) {
           </h3>
         </div>
         <div className='divide-border divide-y'>
-          <TerminalInstallCard
-            target={props.target}
-            tokenId={props.tokenId}
-            embedded
-          />
-
           {(props.target === 'claude' || props.target === 'codex') && (
             <CCSwitchCard
               target={props.target}

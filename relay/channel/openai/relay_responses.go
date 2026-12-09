@@ -66,6 +66,79 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	return usage, nil
 }
 
+// allowedResponsesStreamEvents matches the OpenAI Responses API SSE event contract
+// enforced by strict client accumulators (e.g. @openai/agents in WorkBuddy), plus
+// legacy "response.done". Non-standard upstream events (such as response.metadata,
+// response.rate_limits.updated, or vendor debug frames) are dropped at the gateway.
+var allowedResponsesStreamEvents = map[string]struct{}{
+	"response.created":                                {},
+	"response.queued":                                 {},
+	"response.in_progress":                            {},
+	"response.completed":                              {},
+	"response.done":                                   {},
+	"response.failed":                                 {},
+	"response.incomplete":                             {},
+	"response.output_item.added":                      {},
+	"response.output_item.done":                       {},
+	"response.content_part.added":                     {},
+	"response.content_part.done":                      {},
+	"response.output_text.delta":                      {},
+	"response.output_text.done":                       {},
+	"response.output_text.annotation.added":           {},
+	"response.refusal.delta":                          {},
+	"response.refusal.done":                           {},
+	"response.function_call_arguments.delta":          {},
+	"response.function_call_arguments.done":           {},
+	"response.custom_tool_call_input.delta":           {},
+	"response.custom_tool_call_input.done":            {},
+	"response.mcp_call_arguments.delta":               {},
+	"response.mcp_call_arguments.done":                {},
+	"response.shell_call_command.added":               {},
+	"response.shell_call_command.delta":               {},
+	"response.shell_call_command.done":                {},
+	"response.shell_call_output_content.delta":        {},
+	"response.shell_call_output_content.done":         {},
+	"response.reasoning_text.delta":                   {},
+	"response.reasoning_text.done":                    {},
+	"response.reasoning_summary_part.added":           {},
+	"response.reasoning_summary_part.done":            {},
+	"response.reasoning_summary_text.delta":           {},
+	"response.reasoning_summary_text.done":            {},
+	"response.code_interpreter_call_code.delta":       {},
+	"response.code_interpreter_call_code.done":        {},
+	"response.code_interpreter_call.in_progress":      {},
+	"response.code_interpreter_call.interpreting":     {},
+	"response.code_interpreter_call.completed":        {},
+	"response.file_search_call.in_progress":           {},
+	"response.file_search_call.searching":             {},
+	"response.file_search_call.completed":             {},
+	"response.web_search_call.in_progress":            {},
+	"response.web_search_call.searching":              {},
+	"response.web_search_call.completed":              {},
+	"response.image_generation_call.in_progress":      {},
+	"response.image_generation_call.generating":       {},
+	"response.image_generation_call.partial_image":    {},
+	"response.image_generation_call.completed":        {},
+	"response.mcp_call.in_progress":                   {},
+	"response.mcp_call.completed":                     {},
+	"response.mcp_call.failed":                        {},
+	"response.mcp_list_tools.in_progress":             {},
+	"response.mcp_list_tools.completed":               {},
+	"response.mcp_list_tools.failed":                  {},
+	"response.audio.delta":                            {},
+	"response.audio.done":                             {},
+	"response.audio.transcript.delta":                 {},
+	"response.audio.transcript.done":                  {},
+	"response.compaction.compacting":                  {},
+	"keepalive":                                       {},
+	"error":                                           {},
+}
+
+func IsAllowedResponsesStreamEvent(eventType string) bool {
+	_, ok := allowedResponsesStreamEvents[eventType]
+	return ok
+}
+
 func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
 	if resp == nil || resp.Body == nil {
 		logger.LogError(c, common.LogText("invalid response or response body"))
@@ -75,6 +148,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	defer service.CloseResponseBodyGracefully(resp)
 
 	accumulator := service.NewResponsesUsageAccumulator(info)
+	var droppedTypes map[string]struct{}
 
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
 
@@ -85,8 +159,14 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 			sr.Error(err)
 			return
 		}
-		if streamResponse.Type == "response.metadata" {
-			// Drop non-standard upstream moderation metadata events that crash strict OpenAI SDK accumulators (e.g. WorkBuddy).
+		if !IsAllowedResponsesStreamEvent(streamResponse.Type) {
+			if droppedTypes == nil {
+				droppedTypes = make(map[string]struct{}, 2)
+			}
+			if _, logged := droppedTypes[streamResponse.Type]; !logged {
+				droppedTypes[streamResponse.Type] = struct{}{}
+				logger.LogDebug(c, "dropped non-standard responses SSE event type=%q", streamResponse.Type)
+			}
 			return
 		}
 		if streamResponse.Response != nil {

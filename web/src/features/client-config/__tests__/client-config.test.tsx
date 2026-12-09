@@ -380,4 +380,64 @@ describe('responsive client tabs', () => {
       screen.getByRole('tab', { name: 'Cherry Studio / Universal' })
     ).toBeVisible()
   })
+
+  it('renders backend-driven protocol rules and cross-OS one-step installer for all clients', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/api/client_link/options') {
+        return {
+          data: {
+            ...options(),
+            data: {
+              ...options().data,
+              protocols: {
+                workbuddy: {
+                  capabilities: ['openai-responses', 'openai-chat'],
+                  rules: [
+                    { family: 'GPT', protocol: 'openai-responses', translated: false },
+                    { family: 'Claude', protocol: 'openai-chat', translated: true },
+                    { family: 'DeepSeek / GLM / Gemini', protocol: 'openai-chat', translated: false },
+                  ],
+                },
+                dsh: {
+                  capabilities: ['anthropic-messages', 'openai-responses', 'openai-chat'],
+                  rules: [
+                    { family: 'Claude', protocol: 'anthropic-messages', translated: false },
+                    { family: 'GPT', protocol: 'openai-responses', translated: false },
+                  ],
+                },
+              },
+            },
+          },
+        }
+      }
+      if (url.startsWith('/api/token/')) {
+        return {
+          data: {
+            success: true,
+            data: { items: [], total: 0, page: 1, page_size: 100 },
+          },
+        }
+      }
+      throw new Error(`unexpected GET ${url}`)
+    })
+    renderConfig()
+    const user = userEvent.setup()
+
+    const wbRules = await screen.findByTestId('client-protocol-rules')
+    expect(wbRules).toHaveTextContent('GPT → Responses')
+    expect(wbRules).toHaveTextContent('Claude → Chat (Gateway translated)')
+    expect(wbRules).not.toHaveTextContent('Claude → Messages')
+
+    // Switch to DSH and verify both native Messages rule and Windows/Unix one-step installer work
+    await user.click(screen.getByRole('tab', { name: 'DeepSeek Harness' }))
+    const dshRules = await screen.findByTestId('client-protocol-rules')
+    expect(dshRules).toHaveTextContent('Claude → Messages')
+
+    await user.click(screen.getByRole('button', { name: 'Generate install command' }))
+    const cmdBox = await screen.findByRole('textbox', { name: 'Install command' })
+    expect(cmdBox).toHaveDisplayValue(/install\.sh\?t=dsh/)
+
+    await user.click(screen.getByRole('button', { name: 'Windows' }))
+    expect(cmdBox).toHaveDisplayValue(/install\.ps1\?t=dsh/)
+  })
 })

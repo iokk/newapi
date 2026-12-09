@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation } from '@tanstack/react-query'
-import { Check, Terminal } from 'lucide-react'
+import { Check, ShieldCheck, Terminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -37,32 +38,68 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import type { ClientTarget } from '../api'
+import { CLIENT_PRODUCTS } from '../lib/prompt'
+
+type InstallerOS = 'unix' | 'windows'
 
 type TerminalInstallCardProps = {
   target: ClientTarget
   tokenId: number
-  embedded?: boolean // CUSTOM(brand): render as a compact hairline row inside the unified secondary list
+  embedded?: boolean
+  primary?: boolean
 }
 
 const commandSessionCache = new Map<string, string>()
 
-// One-step terminal install: the command downloads the server-rendered script
-// and runs it, so no AI client is needed and the key never leaves the machine.
+function detectDefaultOS(
+  platform = typeof navigator !== 'undefined' ? navigator.platform ?? '' : '',
+  userAgent = typeof navigator !== 'undefined' ? navigator.userAgent ?? '' : ''
+): InstallerOS {
+  const ua = `${platform} ${userAgent}`
+  // Must not match "Darwin" (macOS) via substring "win".
+  return /\bwindows\b|\bwin32\b|\bwin64\b|\bwow64\b/i.test(ua)
+    ? 'windows'
+    : 'unix'
+}
+
+function buildInstallShellCommand(
+  origin: string,
+  code: string,
+  target: ClientTarget,
+  os: InstallerOS
+): string {
+  const query = `?t=${target}`
+  if (os === 'windows') {
+    return `iex (irm "${origin}/i/${code}/install.ps1${query}")`
+  }
+  return `bash <(curl -sS "${origin}/i/${code}/install.sh${query}")`
+}
+
+// Deterministic one-step self-healing installer + 2s live doctor for all 4 clients.
 export function TerminalInstallCard(props: TerminalInstallCardProps) {
   const { t } = useTranslation()
   const { copyToClipboard } = useCopyToClipboard()
-  const cacheKey = `${props.target}:${props.tokenId}`
-  const [command, setCommand] = useState(() => commandSessionCache.get(cacheKey) ?? '')
+  const [os, setOs] = useState<InstallerOS>(() => detectDefaultOS())
+  const cacheKey = `${props.target}:${props.tokenId}:${os}`
+  const [command, setCommand] = useState(
+    () => commandSessionCache.get(cacheKey) ?? ''
+  )
+  const [lastCode, setLastCode] = useState<string | null>(null)
   const [impactActive, setImpactActive] = useState(false)
   const [justCopied, setJustCopied] = useState(false)
   const lastTriggerRef = useRef(0)
   const timersRef = useRef<number[]>([])
+  const product = CLIENT_PRODUCTS[props.target]
 
   useEffect(() => {
     setCommand(commandSessionCache.get(cacheKey) ?? '')
     setImpactActive(false)
     setJustCopied(false)
   }, [cacheKey])
+
+  useEffect(() => {
+    setLastCode(null)
+  }, [props.target, props.tokenId])
 
   useEffect(
     () => () => {
@@ -79,14 +116,16 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
         share: false,
         token_id: props.tokenId,
       })
-      return requireServerSuccess(res.data).data.code
+      return requireServerSuccess(res.data).data.code as string
     },
     onSuccess: (code) => {
-      const file = props.target === 'workbuddy' ? 'install.sh' : 'install.ps1'
-      const shell =
-        props.target === 'workbuddy'
-          ? `bash <(curl -sS ${window.location.origin}/i/${code}/${file})`
-          : `iex (irm ${window.location.origin}/i/${code}/${file})`
+      setLastCode(code)
+      const shell = buildInstallShellCommand(
+        window.location.origin,
+        code,
+        props.target,
+        os
+      )
       commandSessionCache.set(cacheKey, shell)
       void copyToClipboard(shell)
       const t1 = window.setTimeout(() => {
@@ -102,7 +141,19 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
     onError: (error) => handleServerError(error),
   })
 
-  if (props.target !== 'workbuddy') return null
+  const handleSwitchOS = (nextOS: InstallerOS) => {
+    setOs(nextOS)
+    if (lastCode) {
+      const shell = buildInstallShellCommand(
+        window.location.origin,
+        lastCode,
+        props.target,
+        nextOS
+      )
+      commandSessionCache.set(`${props.target}:${props.tokenId}:${nextOS}`, shell)
+      setCommand(shell)
+    }
+  }
 
   const handleGenerateCommand = () => {
     const now = Date.now()
@@ -110,6 +161,39 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
     lastTriggerRef.current = now
     commandMutation.mutate()
   }
+
+  const osToggle = (
+    <div
+      role='group'
+      aria-label={t('Operating system')}
+      className='border-border bg-muted/40 inline-flex rounded-md border p-0.5 text-xs'
+    >
+      <button
+        type='button'
+        onClick={() => handleSwitchOS('unix')}
+        aria-pressed={os === 'unix'}
+        className={`rounded px-2 py-0.5 transition-colors ${
+          os === 'unix'
+            ? 'bg-background text-foreground font-medium shadow-xs'
+            : 'text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        macOS / Linux
+      </button>
+      <button
+        type='button'
+        onClick={() => handleSwitchOS('windows')}
+        aria-pressed={os === 'windows'}
+        className={`rounded px-2 py-0.5 transition-colors ${
+          os === 'windows'
+            ? 'bg-background text-foreground font-medium shadow-xs'
+            : 'text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        Windows
+      </button>
+    </div>
+  )
 
   const outputBlock = (
     <>
@@ -143,6 +227,59 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
     </>
   )
 
+  if (props.primary) {
+    return (
+      <div className='space-y-3'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <ShieldCheck
+              className='text-primary size-4 shrink-0'
+              aria-hidden='true'
+            />
+            <span className='text-sm font-semibold tracking-tight'>
+              {t('One-step auto-setup & self-heal')}
+            </span>
+            <Badge
+              variant='secondary'
+              className='h-5 px-1.5 font-normal text-[11px]'
+            >
+              {t('Auto-backup · Auto-fix · 2s live check')}
+            </Badge>
+          </div>
+          {osToggle}
+        </div>
+        <p className='text-muted-foreground text-xs leading-relaxed'>
+          {t(
+            'Run one command in {{shell}} to back up old configs, fix protocol/URL conflicts for {{product}}, and run a 2-second live connectivity check automatically.',
+            {
+              shell: os === 'windows' ? 'PowerShell' : 'Terminal',
+              product,
+            }
+          )}
+        </p>
+        <div className='flex flex-wrap items-center gap-2.5'>
+          <Button
+            onClick={handleGenerateCommand}
+            disabled={commandMutation.isPending}
+            className='transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
+          >
+            <Terminal />
+            {t('Generate install command')}
+          </Button>
+          {justCopied && (
+            <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 transition-opacity duration-200 dark:text-emerald-400'>
+              <Check className='size-3.5' />
+              {t('Generated & copied — run in {{shell}}', {
+                shell: os === 'windows' ? 'PowerShell' : 'Terminal',
+              })}
+            </span>
+          )}
+        </div>
+        {outputBlock}
+      </div>
+    )
+  }
+
   if (props.embedded) {
     return (
       <div className='space-y-3 px-4 py-3.5'>
@@ -153,8 +290,9 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
               aria-hidden='true'
             />
             <div className='min-w-0 space-y-0.5'>
-              <div className='text-sm font-medium'>
-                {t('One-step install (no AI needed)')}
+              <div className='flex flex-wrap items-center gap-2 text-sm font-medium'>
+                <span>{t('One-step install (no AI needed)')}</span>
+                {osToggle}
               </div>
               <p className='text-muted-foreground text-xs leading-relaxed'>
                 {t(
@@ -190,7 +328,10 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('One-step install (no AI needed)')}</CardTitle>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <CardTitle>{t('One-step install (no AI needed)')}</CardTitle>
+          {osToggle}
+        </div>
         <CardDescription>
           {t(
             'Copy this command and run it in Terminal on your computer. It backs up and merges the config itself.'

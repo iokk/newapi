@@ -362,17 +362,41 @@ func TestClientLinkGuideRejectsInjectedInput(t *testing.T) {
 }
 
 func TestClientLinkInstallScript(t *testing.T) {
-	script, err := ClientLinkInstallScript("workbuddy", "https://api.example.com", "u-abc")
-	require.NoError(t, err)
-	assert.Contains(t, script, "https://api.example.com/c/u-abc/code?t=workbuddy")
-	assert.Contains(t, script, "https://api.example.com/k/$c/models.json")
-	assert.NotContains(t, script, "sk-")
-	// The JSEOF heredoc must stay quoted so the shell does not expand inside it.
-	assert.Contains(t, script, "<<'JSEOF'")
+	for _, tc := range []struct {
+		target string
+		file   string
+	}{
+		{"workbuddy", "models.json"},
+		{"dsh", "dsh.json"},
+		{"claude", "claude-code.json"},
+		{"codex", "codex.json"},
+	} {
+		script, err := ClientLinkInstallScript(tc.target, "https://api.example.com", "u-abc")
+		require.NoError(t, err, tc.target)
+		assert.Contains(t, script, "https://api.example.com/c/u-abc/code?t="+tc.target)
+		assert.Contains(t, script, "https://api.example.com/k/$c/"+tc.file)
+		assert.NotContains(t, script, "sk-")
+		assert.NotContains(t, script, "{{BASE}}")
+		assert.NotContains(t, script, "{{API_BASE}}")
+		assert.Contains(t, script, "2 秒", "must include live preflight doctor")
+		if tc.target == "workbuddy" {
+			// The JSEOF heredoc must stay quoted so the shell does not expand inside it.
+			assert.Contains(t, script, "<<'JSEOF'")
+		}
 
-	_, err = ClientLinkInstallScript("dsh", "https://api.example.com", "u-abc")
+		ps1, err := ClientLinkInstallScriptPS1ForTarget(tc.target, "https://api.example.com", "u-abc")
+		require.NoError(t, err, tc.target)
+		assert.Contains(t, ps1, "https://api.example.com/c/u-abc/code?t="+tc.target)
+		assert.NotContains(t, ps1, "sk-")
+		assert.NotContains(t, ps1, "`", "a backtick in the template breaks the Go raw string")
+		assert.Contains(t, ps1, "2 秒", "must include live preflight doctor")
+	}
+
+	_, err := ClientLinkInstallScript("unknown", "https://api.example.com", "u-abc")
 	assert.ErrorIs(t, err, ErrClientLinkUnavailable)
 	_, err = ClientLinkInstallScript("workbuddy", "https://api.example.com", "u-abc\nx")
+	assert.ErrorIs(t, err, ErrClientLinkUnavailable)
+	_, err = ClientLinkInstallScriptPS1ForTarget("unknown", "https://api.example.com", "u-abc")
 	assert.ErrorIs(t, err, ErrClientLinkUnavailable)
 
 	ps1, err := ClientLinkInstallScriptPS1("https://api.example.com", "u-abc")
@@ -750,4 +774,80 @@ func TestWorkBuddyProtocolAutoMatchAndSnapshotFilter(t *testing.T) {
 	assert.NotContains(t, byID, "deepseek-v4.1-flash-1017")
 	assert.NotContains(t, byID, "claude-sonnet-20250514")
 	assert.NotContains(t, byID, "doubao-seedance-260628")
+}
+
+func TestResolveClientProtocolMatrixAndDshThreeWayRouting(t *testing.T) {
+	// Core principle: client connects natively if capable, otherwise falls back to gateway translation.
+	claudeNative := ResolveClientProtocol("claude", "claude-opus-5-5")
+	assert.Equal(t, ClientProtocolAnthropicMessages, claudeNative.Protocol)
+	assert.False(t, claudeNative.Translated)
+	assert.Equal(t, "", claudeNative.Path)
+
+	dshClaude := ResolveClientProtocol("dsh", "claude-opus-5-5")
+	assert.Equal(t, ClientProtocolAnthropicMessages, dshClaude.Protocol)
+	assert.False(t, dshClaude.Translated)
+
+	dshGPT := ResolveClientProtocol("dsh", "gpt-6.2-sol")
+	assert.Equal(t, ClientProtocolOpenAIResponses, dshGPT.Protocol)
+	assert.False(t, dshGPT.Translated)
+
+	dshDeepSeek := ResolveClientProtocol("dsh", "deepseek-v4.1-flash")
+	assert.Equal(t, ClientProtocolOpenAIChat, dshDeepSeek.Protocol)
+	assert.False(t, dshDeepSeek.Translated)
+
+	wbGPT := ResolveClientProtocol("workbuddy", "gpt-6.2-sol")
+	assert.Equal(t, ClientProtocolOpenAIResponses, wbGPT.Protocol)
+	assert.False(t, wbGPT.Translated)
+	assert.Equal(t, "openai-responses", wbGPT.WorkBuddyAPI)
+	assert.Equal(t, "/v1", wbGPT.Path)
+
+	wbClaude := ResolveClientProtocol("workbuddy", "claude-opus-5-5")
+	assert.Equal(t, ClientProtocolOpenAIChat, wbClaude.Protocol)
+	assert.True(t, wbClaude.Translated)
+	assert.Equal(t, "", wbClaude.WorkBuddyAPI)
+	assert.Equal(t, "/v1/chat/completions", wbClaude.Path)
+
+	summaries := ClientLinkProtocolSummaries()
+	require.Contains(t, summaries, "workbuddy")
+	require.Contains(t, summaries, "dsh")
+	require.Contains(t, summaries, "claude")
+	require.Contains(t, summaries, "codex")
+	assert.Equal(t, []string{ClientProtocolOpenAIResponses, ClientProtocolOpenAIChat}, summaries["workbuddy"].Capabilities)
+
+	// Verify DSH 3-way YAML routing puts extra models into their matching native provider.
+	rawYAML := strings.TrimSpace(`
+providers:
+  bozzii-claude:
+    api: anthropic-messages
+    baseUrl: https://api.example.com
+    models:
+      - id: "claude-opus-5-5"
+  bozzii-responses:
+    api: openai-responses
+    baseUrl: https://api.example.com/v1
+    models:
+      - id: "gpt-6.2-sol"
+  bozzii-chat:
+    api: openai-completions
+    baseUrl: https://api.example.com/v1
+    models:
+      - id: "deepseek-v4.1-flash"
+`) + "\n"
+	allowed := map[string]struct{}{
+		"claude-opus-5-5":     {},
+		"claude-sonnet-5-5":   {},
+		"gpt-6.2-sol":         {},
+		"gpt-6.3-pro":         {},
+		"deepseek-v4.1-flash": {},
+		"gemini-4-argon":      {},
+	}
+	outYAML := filterDshProvidersYAML(rawYAML, allowed)
+	claudeIdx := strings.Index(outYAML, "bozzii-claude:")
+	respIdx := strings.Index(outYAML, "bozzii-responses:")
+	chatIdx := strings.Index(outYAML, "bozzii-chat:")
+	assert.Greater(t, strings.Index(outYAML, "claude-sonnet-5-5"), claudeIdx)
+	assert.Less(t, strings.Index(outYAML, "claude-sonnet-5-5"), respIdx)
+	assert.Greater(t, strings.Index(outYAML, "gpt-6.3-pro"), respIdx)
+	assert.Less(t, strings.Index(outYAML, "gpt-6.3-pro"), chatIdx)
+	assert.Greater(t, strings.Index(outYAML, "gemini-4-argon"), chatIdx)
 }

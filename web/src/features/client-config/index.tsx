@@ -97,12 +97,28 @@ export function ClientConfig() {
     }
   }, [hasUserSelectedTab, preferredDefaultTab])
 
-  const apiBase = useMemo(() => resolveBrandApiBaseUrl(status), [status])
+  const apiBase = useMemo(
+    () => options.data?.api_base || resolveBrandApiBaseUrl(status),
+    [options.data?.api_base, status]
+  )
   const isAnthropicEndpoint = activeTab === 'claude'
   const activeEndpointUrl = isAnthropicEndpoint ? apiBase : `${apiBase}/v1`
-  const activeProtocolLabel = isAnthropicEndpoint
-    ? t('Anthropic Native')
-    : t('OpenAI / Universal')
+  const activeProtocolLabel = useMemo(() => {
+    if (isAutoTarget(activeTab)) {
+      const caps = options.data?.protocols?.[activeTab]?.capabilities
+      if (caps && caps.length > 0) {
+        if (caps.length >= 3) return t('Multi-Protocol Native')
+        if (caps.includes('anthropic-messages')) return t('Anthropic Native')
+        if (caps.includes('openai-responses') && caps.includes('openai-chat')) {
+          return t('Responses + Chat (Auto)')
+        }
+        if (caps.includes('openai-responses')) return t('OpenAI Responses')
+      }
+    }
+    return isAnthropicEndpoint
+      ? t('Anthropic Native')
+      : t('OpenAI / Universal')
+  }, [activeTab, isAnthropicEndpoint, options.data?.protocols, t])
 
   const getTabLabel = (tab: UnifiedClientTab): string => {
     if (tab === 'cursor') return 'Cursor'
@@ -226,6 +242,7 @@ export function ClientConfig() {
                     target={target}
                     tokenId={tokenId}
                     shareEnabled={options.data?.share_enabled === true}
+                    protocolSummary={options.data?.protocols?.[target]}
                   />
                 )}
               </TabsContent>

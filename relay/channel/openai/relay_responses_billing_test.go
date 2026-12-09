@@ -635,7 +635,10 @@ func TestOaiResponsesStreamHandlerDropsResponseMetadata(t *testing.T) {
 			"event: response.created\ndata: {\"type\":\"response.created\",\"sequence_number\":0,\"response\":{\"id\":\"resp_1\",\"status\":\"in_progress\",\"output\":[]}}\n\n" +
 				"event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"sequence_number\":1,\"delta\":\"OK\"}\n\n" +
 				"event: response.metadata\ndata: {\"type\":\"response.metadata\",\"sequence_number\":2,\"response_id\":\"resp_1\",\"metadata\":{\"openai_chatgpt_moderation_metadata\":{}}}\n\n" +
-				"event: response.completed\ndata: {\"type\":\"response.completed\",\"sequence_number\":3,\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":5,\"output_tokens\":2,\"total_tokens\":7}}}\n\n",
+				"event: response.debug\ndata: {\"type\":\"response.debug\",\"sequence_number\":3,\"detail\":\"vendor-only\"}\n\n" +
+				"event: response.rate_limits.updated\ndata: {\"type\":\"response.rate_limits.updated\",\"sequence_number\":4}\n\n" +
+				"event: response.reasoning_summary_text.delta\ndata: {\"type\":\"response.reasoning_summary_text.delta\",\"sequence_number\":5,\"delta\":\"plan\"}\n\n" +
+				"event: response.completed\ndata: {\"type\":\"response.completed\",\"sequence_number\":6,\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":5,\"output_tokens\":2,\"total_tokens\":7}}}\n\n",
 		)),
 		Header: http.Header{"Content-Type": []string{"text/event-stream"}},
 	}
@@ -647,9 +650,16 @@ func TestOaiResponsesStreamHandlerDropsResponseMetadata(t *testing.T) {
 	assert.Equal(t, 2, usage.CompletionTokens)
 	body := w.Body.String()
 	assert.Contains(t, body, `event: response.output_text.delta`)
+	assert.Contains(t, body, `event: response.reasoning_summary_text.delta`)
 	assert.Contains(t, body, `event: response.completed`)
 	assert.NotContains(t, body, `response.metadata`)
 	assert.NotContains(t, body, `openai_chatgpt_moderation_metadata`)
+	assert.NotContains(t, body, `response.debug`)
+	assert.NotContains(t, body, `response.rate_limits.updated`)
+	assert.True(t, IsAllowedResponsesStreamEvent("keepalive"))
+	assert.True(t, IsAllowedResponsesStreamEvent("error"))
+	assert.False(t, IsAllowedResponsesStreamEvent("response.metadata"))
+	assert.False(t, IsAllowedResponsesStreamEvent(""))
 }
 
 // A converted hosted web search reaches Azure and Xinference Chat Completions

@@ -26,6 +26,17 @@ import {
 
 export type ClientTarget = 'workbuddy' | 'dsh' | 'claude' | 'codex'
 
+export type ClientProtocolRule = {
+  family: string
+  protocol: string
+  translated: boolean
+}
+
+export type ClientTargetProtocolSummary = {
+  capabilities: string[]
+  rules: ClientProtocolRule[]
+}
+
 export type ClientLinkOptions = {
   enabled: boolean
   share_enabled: boolean
@@ -33,6 +44,8 @@ export type ClientLinkOptions = {
   dsh_ready: boolean
   claude_ready: boolean
   codex_ready: boolean
+  api_base?: string
+  protocols?: Partial<Record<ClientTarget, ClientTargetProtocolSummary>>
 }
 
 export type ClientLink = {

@@ -17,21 +17,23 @@ func SetRelayRouter(router *gin.Engine) {
 	router.Use(middleware.DecompressRequestMiddleware())
 	router.Use(middleware.BodyStorageCleanup()) // 清理请求体存储
 	router.Use(middleware.StatsMiddleware())
+	listModelsHandler := func(c *gin.Context) {
+		switch {
+		case c.GetHeader("x-api-key") != "" && c.GetHeader("anthropic-version") != "":
+			controller.ListModels(c, constant.ChannelTypeAnthropic)
+		case c.GetHeader("x-goog-api-key") != "" || c.Query("key") != "": // 单独的适配
+			controller.ListModels(c, constant.ChannelTypeGemini)
+		default:
+			controller.ListModels(c, constant.ChannelTypeOpenAI)
+		}
+	}
+
 	// https://platform.openai.com/docs/api-reference/introduction
 	modelsRouter := router.Group("/v1/models")
 	modelsRouter.Use(middleware.RouteTag("relay"))
 	modelsRouter.Use(middleware.TokenAuth())
 	{
-		modelsRouter.GET("", func(c *gin.Context) {
-			switch {
-			case c.GetHeader("x-api-key") != "" && c.GetHeader("anthropic-version") != "":
-				controller.ListModels(c, constant.ChannelTypeAnthropic)
-			case c.GetHeader("x-goog-api-key") != "" || c.Query("key") != "": // 单独的适配
-				controller.ListModels(c, constant.ChannelTypeGemini)
-			default:
-				controller.ListModels(c, constant.ChannelTypeOpenAI)
-			}
-		})
+		modelsRouter.GET("", listModelsHandler)
 
 		modelsRouter.GET("/:model", func(c *gin.Context) {
 			switch {
@@ -42,6 +44,11 @@ func SetRelayRouter(router *gin.Engine) {
 			}
 		})
 	}
+
+	// CUSTOM(brand): tolerate client double /v1 prefix on models lookup
+	compatModelsRouter := router.Group("/v1/v1/models")
+	compatModelsRouter.Use(middleware.RouteTag("relay"), middleware.TokenAuth())
+	compatModelsRouter.GET("", listModelsHandler)
 
 	geminiRouter := router.Group("/v1beta/models")
 	geminiRouter.Use(middleware.RouteTag("relay"))
@@ -178,6 +185,34 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.GET("/fine-tunes/:id/events", controller.RelayNotImplemented)
 		httpRouter.DELETE("/models/:model", controller.RelayNotImplemented)
 	}
+	{
+		// CUSTOM(brand): tolerate client double-suffix URLs (e.g. WorkBuddy Test Connection on /v1/responses or /v1/messages, or /v1/v1/*)
+		compatRouter := relayV1Router.Group("")
+		compatRouter.Use(rewriteCompatRelayPathMiddleware(), middleware.Distribute())
+		compatRouter.POST("/responses/chat/completions", func(c *gin.Context) {
+			controller.Relay(c, types.RelayFormatOpenAI)
+		})
+		compatRouter.POST("/messages/chat/completions", func(c *gin.Context) {
+			controller.Relay(c, types.RelayFormatOpenAI)
+		})
+		compatRouter.POST("/v1/chat/completions", func(c *gin.Context) {
+			controller.Relay(c, types.RelayFormatOpenAI)
+		})
+		compatRouter.POST("/v1/messages", func(c *gin.Context) {
+			controller.Relay(c, types.RelayFormatClaude)
+		})
+
+		compatResponsesRouter := relayV1Router.Group("")
+		compatResponsesRouter.Use(
+			rewriteCompatRelayPathMiddleware(),
+			middleware.RouteTaskPluginEndpoint(),
+			middleware.PrepareTaskPluginEndpoint(),
+			middleware.Distribute(),
+		)
+		compatResponsesRouter.POST("/v1/responses", func(c *gin.Context) {
+			controller.RelayTaskPluginEndpoint(c, func(c *gin.Context) { controller.Relay(c, types.RelayFormatOpenAIResponses) })
+		})
+	}
 
 	relayMjRouter := router.Group("/mj")
 	relayMjRouter.Use(middleware.RouteTag("relay"))
@@ -241,5 +276,30 @@ func registerMjRouterGroup(relayMjRouter *gin.RouterGroup) {
 		relayMjRouter.POST("/task/list-by-condition", controller.RelayMidjourney)
 		relayMjRouter.POST("/insight-face/swap", controller.RelayMidjourney)
 		relayMjRouter.POST("/submit/upload-discord-images", controller.RelayMidjourney)
+	}
+}
+
+// normalizeCompatRelayPath rewrites common client double-concatenation URLs
+// (e.g. WorkBuddy Test Connection appending /chat/completions to /v1/responses)
+// back to their canonical relay path before Distribute/Path2RelayMode runs.
+func normalizeCompatRelayPath(path string) (string, bool) {
+	switch path {
+	case "/v1/responses/chat/completions", "/v1/messages/chat/completions", "/v1/v1/chat/completions":
+		return "/v1/chat/completions", true
+	case "/v1/v1/messages":
+		return "/v1/messages", true
+	case "/v1/v1/responses":
+		return "/v1/responses", true
+	default:
+		return path, false
+	}
+}
+
+func rewriteCompatRelayPathMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if normalized, ok := normalizeCompatRelayPath(c.Request.URL.Path); ok {
+			c.Request.URL.Path = normalized
+		}
+		c.Next()
 	}
 }
