@@ -1,7 +1,11 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 
-import { QUICK_CONNECT_URL, XSEEK_AGENT_URL } from '@/branding/brand-links'
+import {
+  BOZZII_IMAGE_URL,
+  QUICK_CONNECT_URL,
+  XSEEK_AGENT_URL,
+} from '@/branding/brand-links'
 import {
   filterConsoleTopNavLinks,
   getSearchableNavGroups,
@@ -63,6 +67,11 @@ function createFullUserRootNavGroups(options?: {
           url: XSEEK_AGENT_URL,
           external: true,
         },
+        {
+          title: 'Bozzii Image',
+          url: BOZZII_IMAGE_URL,
+          external: true,
+        },
         { title: 'Playground', url: '/playground' },
         { title: 'Chat', type: 'chat-presets' },
       ],
@@ -118,7 +127,7 @@ describe('user-shell', () => {
     ).toBeNull()
   })
 
-  it('declutters console top nav to keep Pricing, Docs, and XSEEK Agent only', () => {
+  it('declutters console top nav to keep Pricing, Docs, Bozzii Image, and XSEEK Agent only', () => {
     const allLinks: TopNavLink[] = [
       { title: 'Home', href: '/' },
       { title: 'Console', href: '/dashboard' },
@@ -126,12 +135,14 @@ describe('user-shell', () => {
       { title: 'Docs', href: 'https://doc.bozzii.com/', external: true },
       { title: 'About', href: '/about' },
       { title: 'Quick Connect', href: QUICK_CONNECT_URL, external: true },
+      { title: 'Bozzii Image', href: BOZZII_IMAGE_URL, external: true },
       { title: 'XSEEK Agent', href: XSEEK_AGENT_URL, external: true },
     ]
     const filtered = filterConsoleTopNavLinks(allLinks)
     expect(filtered.map((l) => l.title)).toEqual([
       'Pricing',
       'Docs',
+      'Bozzii Image',
       'XSEEK Agent',
     ])
   })
@@ -162,6 +173,7 @@ describe('user-shell', () => {
       'Usage Logs',
       'Wallet',
       'Playground',
+      'Bozzii Image',
       'Chat',
     ])
     expect(workspaceTitles).not.toContain('XSEEK Agent')
@@ -284,6 +296,7 @@ describe('user-shell', () => {
     expect(urls).toEqual(
       expect.arrayContaining(['/profile', '/wallet', '/usage-logs/audit'])
     )
+    expect(urls).not.toContain(BOZZII_IMAGE_URL)
     expect(urls).not.toContain(XSEEK_AGENT_URL)
     expect(urls).not.toContain(QUICK_CONNECT_URL)
     expect(searchable.map((g) => g.id)).not.toContain('external-only')

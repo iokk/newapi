@@ -24,16 +24,18 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { cleanup, render, renderHook, screen } from '@testing-library/react'
-import { Sparkles } from 'lucide-react'
+import { Image, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { NavGroup } from '@/components/layout/components/nav-group'
 import { checkIsActive } from '@/components/layout/lib/url-utils'
 import { SidebarProvider } from '@/components/ui/sidebar'
+import { useSidebarData } from '@/hooks/use-sidebar-data'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
 
 import {
+  BOZZII_IMAGE_URL,
   ClientConfigGuideCard,
   QUICK_CONNECT_URL,
   XSEEK_AGENT_URL,
@@ -44,7 +46,7 @@ afterEach(() => {
 })
 
 describe('brand navigation links', () => {
-  it('exposes Quick Connect and XSEEK Agent in top nav links', () => {
+  it('exposes Quick Connect, Bozzii Image, and XSEEK Agent in top nav links', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -72,8 +74,32 @@ describe('brand navigation links', () => {
           external: true,
         }),
         expect.objectContaining({
+          title: 'Bozzii Image',
+          href: BOZZII_IMAGE_URL,
+          external: true,
+        }),
+        expect.objectContaining({
           title: 'XSEEK Agent',
           href: XSEEK_AGENT_URL,
+          external: true,
+        }),
+      ])
+    )
+  })
+
+  it('exposes Bozzii Image and XSEEK Agent in root sidebar chat group', () => {
+    const { result } = renderHook(() => useSidebarData())
+    const chatGroup = result.current.navGroups.find((g) => g.id === 'chat')
+    expect(chatGroup?.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Bozzii Image',
+          url: BOZZII_IMAGE_URL,
+          external: true,
+        }),
+        expect.objectContaining({
+          title: 'XSEEK Agent',
+          url: XSEEK_AGENT_URL,
           external: true,
         }),
       ])
@@ -91,18 +117,25 @@ describe('brand navigation links', () => {
   })
 
   it('renders external sidebar links as new-tab anchors and never marks them active', async () => {
-    const item = {
+    const xseekItem = {
       title: 'XSEEK Agent',
       url: XSEEK_AGENT_URL,
       external: true,
       icon: Sparkles,
     }
-    expect(checkIsActive('/dashboard/overview', item)).toBe(false)
+    const imageItem = {
+      title: 'Bozzii Image',
+      url: BOZZII_IMAGE_URL,
+      external: true,
+      icon: Image,
+    }
+    expect(checkIsActive('/dashboard/overview', xseekItem)).toBe(false)
+    expect(checkIsActive('/dashboard/overview', imageItem)).toBe(false)
 
     function ExternalSidebarTest() {
       return (
         <SidebarProvider>
-          <NavGroup title='Chat' items={[item]} />
+          <NavGroup title='Chat' items={[xseekItem, imageItem]} />
         </SidebarProvider>
       )
     }
@@ -114,9 +147,14 @@ describe('brand navigation links', () => {
     await router.load()
     render(<RouterProvider router={router} />)
 
-    const link = screen.getByRole('link', { name: 'XSEEK Agent' })
-    expect(link).toHaveAttribute('href', XSEEK_AGENT_URL)
-    expect(link).toHaveAttribute('target', '_blank')
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    const xseekLink = screen.getByRole('link', { name: 'XSEEK Agent' })
+    expect(xseekLink).toHaveAttribute('href', XSEEK_AGENT_URL)
+    expect(xseekLink).toHaveAttribute('target', '_blank')
+    expect(xseekLink).toHaveAttribute('rel', 'noopener noreferrer')
+
+    const imageLink = screen.getByRole('link', { name: 'Bozzii Image' })
+    expect(imageLink).toHaveAttribute('href', BOZZII_IMAGE_URL)
+    expect(imageLink).toHaveAttribute('target', '_blank')
+    expect(imageLink).toHaveAttribute('rel', 'noopener noreferrer')
   })
 })
