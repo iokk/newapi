@@ -12,14 +12,20 @@ import {
   FileText,
   FlaskConical,
   Headset,
+  Image,
   Key,
   Plug,
   ShieldCheck,
+  Sparkles,
   User,
   Wallet,
 } from 'lucide-react'
 
-import { QUICK_CONNECT_URL, XSEEK_AGENT_URL } from '@/branding/brand-links'
+import {
+  BOZZII_IMAGE_URL,
+  QUICK_CONNECT_URL,
+  XSEEK_AGENT_URL,
+} from '@/branding/brand-links'
 import type {
   NavChatPresets,
   NavGroup,
@@ -128,6 +134,12 @@ export function resolveUserSidebarView(
         url: '/playground',
         icon: FlaskConical,
       },
+      {
+        title: t('Bozzii Image'),
+        url: BOZZII_IMAGE_URL,
+        external: true,
+        icon: Image,
+      },
     ],
     visibleUrls
   )
@@ -202,12 +214,38 @@ const CONSOLE_TOP_NAV_DENY_HREFS = new Set<string>([
   QUICK_CONNECT_URL,
 ])
 
+export function getBrandTopNavLinks(t: TFunction): TopNavLink[] {
+  return [
+    { title: t('Quick Connect'), href: QUICK_CONNECT_URL, external: true },
+    { title: t('Bozzii Image'), href: BOZZII_IMAGE_URL, external: true },
+    { title: t('XSEEK Agent'), href: XSEEK_AGENT_URL, external: true },
+  ]
+}
+
+export function getBrandChatSidebarLinks(t: TFunction): NavLink[] {
+  return [
+    {
+      title: t('XSEEK Agent'),
+      url: XSEEK_AGENT_URL,
+      external: true,
+      icon: Sparkles,
+    },
+    {
+      title: t('Bozzii Image'),
+      url: BOZZII_IMAGE_URL,
+      external: true,
+      icon: Image,
+    },
+  ]
+}
+
 /**
  * Declutter authenticated console TopNav to OpenRouter-style essentials:
- * Pricing, Docs, and XSEEK Agent (single unique entry; no Home/Console/About noise).
+ * Pricing, Docs, Bozzii Image, and XSEEK Agent (single unique entry; no Home/Console/About noise).
  */
 export function filterConsoleTopNavLinks(links: TopNavLink[]): TopNavLink[] {
   const filtered = links.filter((link) => {
+    if (link.href === BOZZII_IMAGE_URL) return true
     if (link.href === XSEEK_AGENT_URL) return true
     if (CONSOLE_TOP_NAV_DENY_HREFS.has(link.href)) return false
     return true

@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+export const BOZZII_IMAGE_URL = 'https://image.bozzii.com'
 export const XSEEK_AGENT_URL = 'https://xseekai.cn/index.html'
 export const QUICK_CONNECT_URL = '/brand/connect.html'
 export const SUPPORT_EMAIL = 'support@bozzii.com'

@@ -35,7 +35,6 @@ import {
   ServerCog,
   Settings,
   ShieldCheck,
-  Sparkles, // CUSTOM(brand)
   Ticket,
   User,
   Users,
@@ -44,7 +43,8 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { QUICK_CONNECT_URL, XSEEK_AGENT_URL } from '@/branding/brand-links' // CUSTOM(brand)
+import { QUICK_CONNECT_URL } from '@/branding/brand-links' // CUSTOM(brand)
+import { getBrandChatSidebarLinks } from '@/branding/user-shell' // CUSTOM(brand)
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
 import { ROLE } from '@/lib/roles'
 
@@ -63,13 +63,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
         id: 'chat',
         title: t('Chat'),
         items: [
-          // CUSTOM(brand): direct link to live XSEEK office agent site
-          {
-            title: t('XSEEK Agent'),
-            url: XSEEK_AGENT_URL,
-            external: true,
-            icon: Sparkles,
-          },
+          ...getBrandChatSidebarLinks(t), // CUSTOM(brand)
           {
             title: t('Playground'),
             url: '/playground',
