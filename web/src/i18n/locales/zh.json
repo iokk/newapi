@@ -1383,7 +1383,7 @@
     "Command": "命令",
     "Common": "通用",
     "Common Keys": "常用 Key",
-    "Common Logs": "通用日志",
+    "Common Logs": "使用日志",
     "Common pitfall: the user group base ratio is NOT a personal discount. It only applies when the user group itself is the billing group.": "常见误区：用户分组的基础倍率不是个人折扣，只有当用户分组本身就是计费分组时才会生效。",
     "Common ports include 25, 465, and 587": "常用端口包括 25、465 和 587",
     "Common User": "普通用户",
@@ -6036,7 +6036,7 @@
     "Set a discount rate for a specific recharge amount threshold.": "为特定的充值金额阈值设置折扣率。",
     "Set a secure password (min. 8 characters)": "设置安全密码（最少 8 个字符）",
     "Set a tag for": "设置标签为",
-    "Set API key access restrictions": "设置令牌的访问限制",
+    "Set API key access restrictions": "设置密钥的访问限制",
     "Set API key basic information": "设置令牌的基本信息",
     "Set default ranges and charts for model analytics.": "设置模型分析的默认时间范围和图表。",
     "Set Field": "设置字段",
@@ -8115,7 +8115,7 @@
     "Multi-Protocol Native": "多协议原生直通",
     "Responses + Chat (Auto)": "Responses + Chat（自动匹配）",
     "OpenAI Responses": "OpenAI Responses",
-    "API Keys": "管理密钥",
+    "API Keys": "API 密钥",
     "Quick Connect": "接入文档",
     "Copy install command": "一键复制命令",
     "Copied — paste in {{shell}}": "已复制 — 去 {{shell}} 粘贴回车",
@@ -8169,6 +8169,10 @@
     "Copy setup prompt (no terminal)": "用 AI 对话自动配置（免终端）",
     "Paste into {{product}} chat to auto-configure or refresh the model list without exposing your API key.": "复制后直接粘贴进 {{product}} 对话框，即可自动配置或同步最新模型列表，全程不暴露明文密钥。",
     "Troubleshooting & quick doctor": "遇到报错？查看常见排查与 1 秒体检",
-    "Common errors:": "常见错误："
+    "Common errors:": "常见错误：",
+    "Create User": "新建用户",
+    "Update User": "编辑用户",
+    "Command Palette": "命令面板",
+    "Toggle Sidebar": "切换侧边栏"
   }
 }

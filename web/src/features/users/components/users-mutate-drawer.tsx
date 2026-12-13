@@ -275,6 +275,13 @@ export function UsersMutateDrawer({
     }
   }
 
+  let submitLabel = t('Create User')
+  if (isSubmitting) {
+    submitLabel = t('Saving...')
+  } else if (isUpdate) {
+    submitLabel = t('Save changes')
+  }
+
   return (
     <>
       <Sheet
@@ -291,7 +298,7 @@ export function UsersMutateDrawer({
         >
           <SheetHeader className={sideDrawerHeaderClassName()}>
             <SheetTitle>
-              {isUpdate ? t('Update') : t('Create')} {t('User')}
+              {isUpdate ? t('Update User') : t('Create User')}
             </SheetTitle>
             <SheetDescription>
               {isUpdate
@@ -316,10 +323,16 @@ export function UsersMutateDrawer({
                   name='username'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('Username')}</FormLabel>
+                      <FormLabel>
+                        {t('Username')}
+                        {!isUpdate && (
+                          <span className='text-destructive ml-0.5'>*</span>
+                        )}
+                      </FormLabel>
                       <FormControl>
                         <Input
                           {...field}
+                          required={!isUpdate}
                           placeholder={t('Enter username')}
                           disabled={isUpdate}
                         />
@@ -395,7 +408,12 @@ export function UsersMutateDrawer({
                   name='password'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('Password')}</FormLabel>
+                      <FormLabel>
+                        {t('Password')}
+                        {!isUpdate && (
+                          <span className='text-destructive ml-0.5'>*</span>
+                        )}
+                      </FormLabel>
                       <FormControl
                         describedBy={
                           !isUpdate || field.value
@@ -627,7 +645,7 @@ export function UsersMutateDrawer({
               {t('Close')}
             </SheetClose>
             <Button form='user-form' type='submit' disabled={isSubmitting}>
-              {isSubmitting ? t('Saving...') : t('Save changes')}
+              {submitLabel}
             </Button>
           </SheetFooter>
         </SheetContent>

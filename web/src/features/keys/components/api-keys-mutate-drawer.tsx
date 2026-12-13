@@ -790,7 +790,9 @@ export function ApiKeysMutateDrawer({
             disabled={!isFormInitialized || isSubmitting}
             className='w-full sm:w-auto'
           >
-            {isSubmitting ? t('Saving...') : t('Save changes')}
+            {isSubmitting && t('Saving...')}
+            {!isSubmitting &&
+              (isUpdate ? t('Save changes') : t('Create API Key'))}
           </Button>
         </SheetFooter>
       </SheetContent>
