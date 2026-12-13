@@ -323,11 +323,14 @@ export function UsersMutateDrawer({
                   name='username'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>
+                      <FormLabel
+                        className={
+                          !isUpdate
+                            ? "after:text-destructive after:ml-0.5 after:content-['*']"
+                            : undefined
+                        }
+                      >
                         {t('Username')}
-                        {!isUpdate && (
-                          <span className='text-destructive ml-0.5'>*</span>
-                        )}
                       </FormLabel>
                       <FormControl>
                         <Input
@@ -408,11 +411,14 @@ export function UsersMutateDrawer({
                   name='password'
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>
+                      <FormLabel
+                        className={
+                          !isUpdate
+                            ? "after:text-destructive after:ml-0.5 after:content-['*']"
+                            : undefined
+                        }
+                      >
                         {t('Password')}
-                        {!isUpdate && (
-                          <span className='text-destructive ml-0.5'>*</span>
-                        )}
                       </FormLabel>
                       <FormControl
                         describedBy={
