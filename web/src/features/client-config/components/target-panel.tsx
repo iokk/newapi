@@ -104,7 +104,8 @@ export function TargetPanel(props: TargetPanelProps) {
   const lastTriggerRef = useRef(0)
   const timersRef = useRef<number[]>([])
   const pollIntervalRef = useRef<number | null>(null)
-  const baselineLogIdRef = useRef<number>(0)
+  const baselineLogIdRef = useRef<number>(Number.MAX_SAFE_INTEGER)
+  const handshakeStartedAtRef = useRef<number | null>(null)
   const pollCountRef = useRef<number>(0)
   const product = CLIENT_PRODUCTS[props.target]
   const downloadMeta = getBrandDownloadMeta(props.target, t)
@@ -128,6 +129,8 @@ export function TargetPanel(props: TargetPanelProps) {
     setPrompt(promptSessionCache.get(cacheKey) ?? '')
     setJustCopied(false)
     stopPolling()
+    baselineLogIdRef.current = Number.MAX_SAFE_INTEGER
+    handshakeStartedAtRef.current = null
     setHandshake({ kind: 'idle' })
   }, [cacheKey, stopPolling])
 
@@ -141,12 +144,25 @@ export function TargetPanel(props: TargetPanelProps) {
   )
 
   const probeLatestSuccessLog = useCallback(async () => {
+    const startedAt = handshakeStartedAtRef.current
+    if (startedAt === null) return null
     try {
       const res = await getUserLogs({ p: 1, page_size: 5 })
       if (!res?.success) return null
       const items = res.data?.items ?? []
       for (const item of items) {
-        if (item.id > baselineLogIdRef.current && 'type' in item && 'other' in item) {
+        if (
+          item.id > baselineLogIdRef.current &&
+          'type' in item &&
+          'other' in item
+        ) {
+          if (
+            typeof item.created_at === 'number' &&
+            item.created_at > 0 &&
+            item.created_at < startedAt - 5
+          ) {
+            continue
+          }
           const other = parseLogOther(item.other)
           if (!isErrorUsageLog(item, other)) {
             return ('model_name' in item && item.model_name) || product
@@ -162,6 +178,8 @@ export function TargetPanel(props: TargetPanelProps) {
   const startHandshakeListening = useCallback(() => {
     stopPolling()
     pollCountRef.current = 0
+    handshakeStartedAtRef.current = Math.floor(Date.now() / 1000)
+    baselineLogIdRef.current = Number.MAX_SAFE_INTEGER
     setHandshake({ kind: 'listening' })
 
     void (async () => {

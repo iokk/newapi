@@ -606,10 +606,17 @@ describe('responsive client tabs', () => {
     renderConfig()
     const user = userEvent.setup()
 
+    // Clicking Check connection BEFORE copying must NOT false-positive on historical logs
+    await user.click(screen.getByRole('button', { name: 'Check connection' }))
+    const bar = screen.getByTestId('live-handshake-bar')
+    await waitFor(() => {
+      expect(bar).toHaveTextContent(/Gateway ready \(1 models/)
+    })
+    expect(bar).not.toHaveTextContent(/Connected to WorkBuddy/)
+
     await user.click(
       await screen.findByRole('button', { name: 'Copy install command' })
     )
-    const bar = screen.getByTestId('live-handshake-bar')
     expect(bar).toHaveTextContent(/Waiting for first request from WorkBuddy/)
 
     await user.click(screen.getByRole('button', { name: 'Check connection' }))

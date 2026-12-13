@@ -8169,6 +8169,10 @@
     "Copy setup prompt (no terminal)": "Copy setup prompt (no terminal)",
     "Paste into {{product}} chat to auto-configure or refresh the model list without exposing your API key.": "Paste into {{product}} chat to auto-configure or refresh the model list without exposing your API key.",
     "Troubleshooting & quick doctor": "Troubleshooting & quick doctor",
-    "Common errors:": "Common errors:"
+    "Common errors:": "Common errors:",
+    "Create User": "Create User",
+    "Update User": "Update User",
+    "Command Palette": "Command Palette",
+    "Toggle Sidebar": "Toggle Sidebar"
   }
 }
