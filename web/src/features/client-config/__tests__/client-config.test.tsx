@@ -81,6 +81,8 @@ function renderConfig() {
 }
 
 beforeEach(() => {
+  window.localStorage.clear()
+  window.history.replaceState(null, '', '/')
   vi.mocked(copyToClipboard).mockResolvedValue(true)
   vi.spyOn(api, 'post').mockImplementation(async (url, body) => {
     if (url === '/api/client_link') {
@@ -143,6 +145,7 @@ describe('client API key selection', () => {
     })
     renderConfig()
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Change key' }))
     const selector = await screen.findByRole('combobox', { name: 'API Key' })
     await user.click(selector)
 
@@ -175,6 +178,9 @@ describe('client API key selection', () => {
       })
       renderConfig()
       const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: 'Change key' })
+      )
       const selector = await screen.findByRole('combobox', { name: 'API Key' })
       await user.click(selector)
 
@@ -204,11 +210,17 @@ describe('client API key selection', () => {
     })
     renderConfig()
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Change key' }))
     const selector = await screen.findByRole('combobox', { name: 'API Key' })
     await user.click(selector)
     await user.click(await screen.findByRole('option', { name: /laptop/ }))
 
-    await user.click(screen.getByRole('button', { name: 'Generate prompt' }))
+    await user.click(
+      screen.getByRole('button', {
+        name: /More setup methods & advanced options/,
+      })
+    )
+    await user.click(screen.getByRole('button', { name: 'Copy setup prompt' }))
     expect(
       await screen.findByRole('textbox', { name: 'Setup prompt' })
     ).toBeVisible()
@@ -218,12 +230,13 @@ describe('client API key selection', () => {
     expect(
       await screen.findByRole('textbox', { name: 'Share link' })
     ).toBeVisible()
-    await user.click(
-      screen.getByRole('button', { name: 'Generate install command' })
-    )
+    // Pre-warmed install command is immediately available without an extra generate click
     expect(
       await screen.findByRole('textbox', { name: 'Install command' })
     ).toBeVisible()
+    await user.click(
+      screen.getByRole('button', { name: 'Copy install command' })
+    )
 
     await waitFor(() => {
       expect(api.post).toHaveBeenCalledWith('/api/client_link', {
@@ -249,9 +262,13 @@ describe('client API key selection', () => {
     expect(
       screen.queryByRole('textbox', { name: 'Share link' })
     ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('textbox', { name: 'Install command' })
-    ).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/api/client_link', {
+        target: 'workbuddy',
+        share: false,
+        token_id: 0,
+      })
+    })
   })
 })
 
@@ -302,12 +319,22 @@ describe('coding clients', () => {
       const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null)
       renderConfig()
       const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: 'Change key' })
+      )
       const selector = await screen.findByRole('combobox', { name: 'API Key' })
       await user.click(selector)
       await user.click(await screen.findByRole('option', { name: /laptop/ }))
       await user.click(screen.getByRole('tab', { name: fixture.tab }))
 
-      await user.click(screen.getByRole('button', { name: 'Generate prompt' }))
+      await user.click(
+        screen.getByRole('button', {
+          name: /More setup methods & advanced options/,
+        })
+      )
+      await user.click(
+        screen.getByRole('button', { name: 'Copy setup prompt' })
+      )
       const prompt = await screen.findByRole('textbox', {
         name: 'Setup prompt',
       })
@@ -369,17 +396,21 @@ describe('responsive client tabs', () => {
     })
     renderConfig()
 
+    const user = userEvent.setup()
     const list = await screen.findByRole('tablist')
-    expect(list).toHaveClass('flex-wrap', 'h-auto')
+    expect(list).toHaveClass('flex-wrap', 'group-data-horizontal/tabs:h-auto')
     expect(screen.getAllByRole('tab')).toHaveLength(6)
     expect(list.querySelectorAll('[data-client-icon]')).toHaveLength(6)
     expect(
       screen.getByRole('tab', { name: 'WorkBuddy' })
     ).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Cursor' })).toBeVisible()
+    const cursorTab = screen.getByRole('tab', { name: 'Cursor' })
+    expect(cursorTab).toBeVisible()
     expect(
       screen.getByRole('tab', { name: 'Cherry Studio / Universal' })
     ).toBeVisible()
+    await user.click(cursorTab)
+    expect(window.location.search).toBe('?t=cursor')
   })
 
   it('renders backend-driven protocol rules and cross-OS one-step installer for all clients', async () => {
@@ -424,21 +455,168 @@ describe('responsive client tabs', () => {
     renderConfig()
     const user = userEvent.setup()
 
+    // Progressive disclosure: protocol rules are collapsed by default to reduce cognitive load
+    expect(
+      screen.queryByTestId('client-protocol-rules')
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /More setup methods & advanced options/,
+      })
+    )
     const wbRules = await screen.findByTestId('client-protocol-rules')
     expect(wbRules).toHaveTextContent('GPT → Responses')
     expect(wbRules).toHaveTextContent('Claude → Chat (Gateway translated)')
     expect(wbRules).not.toHaveTextContent('Claude → Messages')
 
-    // Switch to DSH and verify both native Messages rule and Windows/Unix one-step installer work
+    // Switch to DSH and verify pre-warmed native Messages rule and Windows/Unix one-step installer work with 0 generate clicks
     await user.click(screen.getByRole('tab', { name: 'DeepSeek Harness' }))
+    await user.click(
+      screen.getByRole('button', {
+        name: /More setup methods & advanced options/,
+      })
+    )
     const dshRules = await screen.findByTestId('client-protocol-rules')
     expect(dshRules).toHaveTextContent('Claude → Messages')
 
-    await user.click(screen.getByRole('button', { name: 'Generate install command' }))
-    const cmdBox = await screen.findByRole('textbox', { name: 'Install command' })
+    const cmdBox = await screen.findByRole('textbox', {
+      name: 'Install command',
+    })
     expect(cmdBox).toHaveDisplayValue(/install\.sh\?t=dsh/)
 
-    await user.click(screen.getByRole('button', { name: 'Windows' }))
+    await user.click(screen.getByRole('button', { name: 'Switch to Windows' }))
     expect(cmdBox).toHaveDisplayValue(/install\.ps1\?t=dsh/)
+  })
+
+  it('runs 1s Quick Check and shows inline troubleshooting & error diagnosis', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/api/client_link/options') return { data: options() }
+      if (url.startsWith('/api/token/')) {
+        return {
+          data: {
+            success: true,
+            data: { items: [], total: 0, page: 1, page_size: 100 },
+          },
+        }
+      }
+      if (url === '/api/user/models') {
+        return {
+          data: { success: true, data: ['claude-opus-5-5', 'gpt-6.2-sol'] },
+        }
+      }
+      if (url.startsWith('/api/log/self?')) {
+        return {
+          data: {
+            success: true,
+            data: {
+              items: [
+                {
+                  id: 99,
+                  user_id: 1,
+                  created_at: 1733800000,
+                  type: 5,
+                  content: 'status_code=403, Insufficient account balance',
+                  username: 'tester',
+                  token_name: 'WorkBuddy',
+                  model_name: 'claude-opus-5-5',
+                  quota: 0,
+                  prompt_tokens: 0,
+                  completion_tokens: 0,
+                  use_time: 1,
+                  is_stream: false,
+                  channel_id: 67,
+                  channel_name: 'hidden',
+                  token_id: 1,
+                  group: '标准定价',
+                  ip: '1.2.3.4',
+                  other: '',
+                },
+              ],
+              total: 1,
+              page: 1,
+              page_size: 8,
+            },
+          },
+        }
+      }
+      throw new Error(`unexpected GET ${url}`)
+    })
+
+    renderConfig()
+    const user = userEvent.setup()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Troubleshooting & quick doctor' })
+    )
+    await user.click(screen.getByRole('button', { name: '404 URL / Model' }))
+    expect(screen.getByText(/Incorrect Base URL/)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '1s Quick Check' }))
+    const report = await screen.findByTestId('quick-doctor-report')
+    expect(report).toHaveTextContent(/Gateway OK · 2 models/)
+    expect(report).toHaveTextContent(/Latest error detected/)
+    expect(report).toHaveTextContent(/402 \/ 403/)
+  })
+
+  it('activates live handshake on copy and confirms connection on Check connection', async () => {
+    let logCalls = 0
+    vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/api/client_link/options') return { data: options() }
+      if (url.startsWith('/api/token/')) {
+        return {
+          data: {
+            success: true,
+            data: { items: [], total: 0, page: 1, page_size: 100 },
+          },
+        }
+      }
+      if (url === '/api/user/models') {
+        return { data: { success: true, data: ['gpt-6.2-sol'] } }
+      }
+      if (url.startsWith('/api/log/self?')) {
+        logCalls += 1
+        // First call captures baseline (id=10); subsequent call sees new request (id=11)
+        const item =
+          logCalls === 1
+            ? {
+                id: 10,
+                type: 2,
+                content: '',
+                model_name: 'old-model',
+                other: '',
+              }
+            : {
+                id: 11,
+                type: 2,
+                content: '',
+                model_name: 'gpt-6.2-sol',
+                other: '',
+              }
+        return {
+          data: {
+            success: true,
+            data: { items: [item], total: 1, page: 1, page_size: 5 },
+          },
+        }
+      }
+      throw new Error(`unexpected GET ${url}`)
+    })
+
+    renderConfig()
+    const user = userEvent.setup()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Copy install command' })
+    )
+    const bar = screen.getByTestId('live-handshake-bar')
+    expect(bar).toHaveTextContent(/Waiting for first request from WorkBuddy/)
+
+    await user.click(screen.getByRole('button', { name: 'Check connection' }))
+    await waitFor(() => {
+      expect(bar).toHaveTextContent(
+        /Connected to WorkBuddy · Latest request: gpt-6.2-sol/
+      )
+    })
   })
 })

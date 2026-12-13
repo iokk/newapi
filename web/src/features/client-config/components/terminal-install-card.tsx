@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation } from '@tanstack/react-query'
-import { Check, Terminal } from 'lucide-react'
+import { Check, Copy, Loader2, Terminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -37,7 +37,7 @@ import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
-import type { ClientTarget } from '../api'
+import type { ClientLink, ClientTarget } from '../api'
 import { CLIENT_PRODUCTS } from '../lib/prompt'
 import { ClientBrandIcon } from './client-brand-icon'
 
@@ -48,6 +48,11 @@ type TerminalInstallCardProps = {
   tokenId: number
   embedded?: boolean
   primary?: boolean
+  scenarioLabel?: string
+  sharedLink?: ClientLink | null
+  sharedLinkLoading?: boolean
+  onLinkResolved?: (link: ClientLink) => void
+  onCopied?: () => void
 }
 
 const commandSessionCache = new Map<string, string>()
@@ -82,25 +87,46 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
   const { copyToClipboard } = useCopyToClipboard()
   const [os, setOs] = useState<InstallerOS>(() => detectDefaultOS())
   const cacheKey = `${props.target}:${props.tokenId}:${os}`
-  const [command, setCommand] = useState(
+  const prewarmedCommand = props.sharedLink?.code
+    ? buildInstallShellCommand(
+        window.location.origin,
+        props.sharedLink.code,
+        props.target,
+        os
+      )
+    : ''
+  const [manualCommand, setManualCommand] = useState(
     () => commandSessionCache.get(cacheKey) ?? ''
   )
-  const [lastCode, setLastCode] = useState<string | null>(null)
-  const [impactActive, setImpactActive] = useState(false)
+  const [lastCode, setLastCode] = useState<string | null>(
+    () => props.sharedLink?.code ?? null
+  )
   const [justCopied, setJustCopied] = useState(false)
   const lastTriggerRef = useRef(0)
   const timersRef = useRef<number[]>([])
   const product = CLIENT_PRODUCTS[props.target]
 
   useEffect(() => {
-    setCommand(commandSessionCache.get(cacheKey) ?? '')
-    setImpactActive(false)
+    setManualCommand(commandSessionCache.get(cacheKey) ?? '')
     setJustCopied(false)
   }, [cacheKey])
 
   useEffect(() => {
-    setLastCode(null)
-  }, [props.target, props.tokenId])
+    if (props.sharedLink?.code) {
+      setLastCode(props.sharedLink.code)
+      commandSessionCache.set(
+        cacheKey,
+        buildInstallShellCommand(
+          window.location.origin,
+          props.sharedLink.code,
+          props.target,
+          os
+        )
+      )
+    } else {
+      setLastCode(null)
+    }
+  }, [cacheKey, os, props.sharedLink?.code, props.target])
 
   useEffect(
     () => () => {
@@ -110,6 +136,15 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
     []
   )
 
+  const command = prewarmedCommand || manualCommand
+
+  const markCopied = () => {
+    setJustCopied(true)
+    props.onCopied?.()
+    const timerId = window.setTimeout(() => setJustCopied(false), 2400)
+    timersRef.current.push(timerId)
+  }
+
   const commandMutation = useMutation({
     mutationFn: async () => {
       const res = await api.post('/api/client_link', {
@@ -117,48 +152,48 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
         share: false,
         token_id: props.tokenId,
       })
-      return requireServerSuccess(res.data).data.code as string
+      return requireServerSuccess(res.data).data as ClientLink
     },
-    onSuccess: (code) => {
-      setLastCode(code)
+    onSuccess: (link) => {
+      props.onLinkResolved?.(link)
+      setLastCode(link.code)
       const shell = buildInstallShellCommand(
         window.location.origin,
-        code,
+        link.code,
         props.target,
         os
       )
       commandSessionCache.set(cacheKey, shell)
+      setManualCommand(shell)
       void copyToClipboard(shell)
-      const t1 = window.setTimeout(() => {
-        setCommand(shell)
-        setImpactActive(true)
-        setJustCopied(true)
-        const t2 = window.setTimeout(() => setImpactActive(false), 260)
-        const t3 = window.setTimeout(() => setJustCopied(false), 2600)
-        timersRef.current.push(t2, t3)
-      }, 75)
-      timersRef.current.push(t1)
+      markCopied()
     },
     onError: (error) => handleServerError(error),
   })
 
   const handleSwitchOS = (nextOS: InstallerOS) => {
     setOs(nextOS)
-    if (lastCode) {
+    const activeCode = props.sharedLink?.code || lastCode
+    if (activeCode) {
       const shell = buildInstallShellCommand(
         window.location.origin,
-        lastCode,
+        activeCode,
         props.target,
         nextOS
       )
       commandSessionCache.set(`${props.target}:${props.tokenId}:${nextOS}`, shell)
-      setCommand(shell)
+      setManualCommand(shell)
     }
   }
 
-  const handleGenerateCommand = () => {
+  const handleCopyOrGenerate = () => {
+    if (command !== '') {
+      void copyToClipboard(command)
+      markCopied()
+      return
+    }
     const now = Date.now()
-    if (commandMutation.isPending || now - lastTriggerRef.current < 600) return
+    if (commandMutation.isPending || now - lastTriggerRef.current < 400) return
     lastTriggerRef.current = now
     commandMutation.mutate()
   }
@@ -204,36 +239,82 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
     </div>
   )
 
+  const showSkeleton =
+    (commandMutation.isPending || (props.sharedLinkLoading && command === '')) &&
+    command === ''
+
   const outputBlock = (
     <>
-      {commandMutation.isPending && (
+      {showSkeleton && (
         <div
           aria-busy='true'
-          className='bg-muted/30 space-y-2 rounded-md border p-3'
+          className='bg-muted/30 flex h-10 items-center rounded-md border px-3'
         >
-          <div className='bg-muted h-3.5 w-4/5 animate-pulse rounded' />
-          <div className='bg-muted h-3.5 w-2/5 animate-pulse rounded' />
+          <div className='bg-muted h-3.5 w-3/4 animate-pulse rounded' />
         </div>
       )}
-      {!commandMutation.isPending && command !== '' && (
+      {command !== '' && (
         <div
-          className={`flex items-start gap-2 rounded-lg p-1.5 transition-all duration-200 motion-reduce:transition-none ${
-            impactActive
-              ? 'scale-[1.005] bg-emerald-500/10 ring-2 ring-emerald-500/70'
-              : 'bg-transparent ring-0'
+          className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors duration-150 ${
+            justCopied
+              ? 'border-emerald-500/50 bg-emerald-500/10'
+              : 'border-input bg-muted/35'
           }`}
         >
           <Textarea
             readOnly
             value={command}
-            rows={2}
+            rows={1}
             aria-label={t('Install command')}
-            className='font-mono text-xs'
+            className='min-h-0 flex-1 resize-none border-0 bg-transparent px-0 py-1 font-mono text-xs shadow-none focus-visible:ring-0'
           />
-          <CopyButton value={command} variant='outline' />
+          <CopyButton
+            value={command}
+            variant='ghost'
+            size='sm'
+            className='h-7 shrink-0 px-2'
+          />
         </div>
       )}
     </>
+  )
+
+  let primaryActionLabel = t('Generate install command')
+  if (command !== '') {
+    primaryActionLabel = justCopied
+      ? t('Copied — paste in {{shell}}', {
+          shell: os === 'windows' ? 'PowerShell' : 'Terminal',
+        })
+      : t('Copy install command')
+  }
+
+  let primaryIcon = <Terminal className='size-4' />
+  if (commandMutation.isPending) {
+    primaryIcon = <Loader2 className='size-4 animate-spin' />
+  } else if (justCopied) {
+    primaryIcon = <Check className='size-4' />
+  } else if (command !== '') {
+    primaryIcon = <Copy className='size-4' />
+  }
+
+  const shellName = os === 'windows' ? 'PowerShell' : t('Terminal')
+
+  const quietOsSwitch = (
+    <div className='text-muted-foreground inline-flex items-center gap-1.5 text-xs'>
+      <span>{os === 'windows' ? 'Windows' : 'macOS / Linux'}</span>
+      <span aria-hidden='true' className='opacity-40'>
+        ·
+      </span>
+      <button
+        type='button'
+        onClick={() => handleSwitchOS(os === 'windows' ? 'unix' : 'windows')}
+        className='text-primary hover:underline'
+      >
+        {os === 'windows'
+          ? t('Switch to macOS / Linux')
+          : t('Switch to Windows')}
+      </button>
+    </div>
   )
 
   if (props.primary) {
@@ -243,45 +324,54 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
           <div className='flex flex-wrap items-center gap-2'>
             <ClientBrandIcon client={props.target} size={18} />
             <span className='text-sm font-semibold tracking-tight'>
-              {product} · {t('One-step auto-setup & self-heal')}
+              {t('One-step setup for {{product}}', { product })}
             </span>
-            <Badge
-              variant='secondary'
-              className='h-5 px-1.5 font-normal text-[11px]'
-            >
-              {t('Auto-backup · Auto-fix · 2s live check')}
-            </Badge>
+            {props.scenarioLabel && (
+              <Badge
+                variant='secondary'
+                className='h-5 px-1.5 font-normal text-[11px]'
+              >
+                {props.scenarioLabel}
+              </Badge>
+            )}
           </div>
-          {osToggle}
+          {quietOsSwitch}
         </div>
-        <p className='text-muted-foreground text-xs leading-relaxed'>
-          {t(
-            'Run one command in {{shell}} to back up old configs, fix protocol/URL conflicts for {{product}}, and run a 2-second live connectivity check automatically.',
-            {
-              shell: os === 'windows' ? 'PowerShell' : 'Terminal',
-              product,
-            }
-          )}
-        </p>
-        <div className='flex flex-wrap items-center gap-2.5'>
-          <Button
-            onClick={handleGenerateCommand}
-            disabled={commandMutation.isPending}
-            className='transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
-          >
-            <Terminal />
-            {t('Generate install command')}
-          </Button>
-          {justCopied && (
-            <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 transition-opacity duration-200 dark:text-emerald-400'>
-              <Check className='size-3.5' />
-              {t('Generated & copied — run in {{shell}}', {
-                shell: os === 'windows' ? 'PowerShell' : 'Terminal',
-              })}
+
+        <ol className='text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs'>
+          <li className='inline-flex items-center gap-1.5'>
+            <span className='bg-primary/15 text-primary inline-flex size-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold'>
+              1
             </span>
-          )}
+            <span>{t('Copy command')}</span>
+          </li>
+          <li className='inline-flex items-center gap-1.5'>
+            <span className='bg-primary/15 text-primary inline-flex size-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold'>
+              2
+            </span>
+            <span>
+              {t('Paste & press Enter in {{shell}}', { shell: shellName })}
+            </span>
+          </li>
+          <li className='inline-flex items-center gap-1.5'>
+            <span className='bg-primary/15 text-primary inline-flex size-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold'>
+              3
+            </span>
+            <span>{t('Done — start chatting')}</span>
+          </li>
+        </ol>
+
+        <div className='flex flex-col gap-2 sm:flex-row sm:items-center'>
+          <div className='min-w-0 flex-1'>{outputBlock}</div>
+          <Button
+            onClick={handleCopyOrGenerate}
+            disabled={commandMutation.isPending}
+            className='shrink-0 transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
+          >
+            {primaryIcon}
+            {primaryActionLabel}
+          </Button>
         </div>
-        {outputBlock}
       </div>
     )
   }
@@ -307,24 +397,20 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
               </p>
             </div>
           </div>
-          <div className='flex shrink-0 items-center gap-2'>
-            {justCopied && (
-              <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'>
-                <Check className='size-3' />
-                {t('Copied')}
-              </span>
-            )}
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={handleGenerateCommand}
-              disabled={commandMutation.isPending}
-              className='h-8 text-xs'
-            >
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={handleCopyOrGenerate}
+            disabled={commandMutation.isPending}
+            className='h-8 shrink-0 text-xs'
+          >
+            {justCopied ? (
+              <Check className='size-3.5' aria-hidden='true' />
+            ) : (
               <Terminal className='size-3.5' aria-hidden='true' />
-              {t('Generate install command')}
-            </Button>
-          </div>
+            )}
+            {primaryActionLabel}
+          </Button>
         </div>
         {outputBlock}
       </div>
@@ -345,23 +431,14 @@ export function TerminalInstallCard(props: TerminalInstallCardProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className='space-y-3'>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            variant='outline'
-            onClick={handleGenerateCommand}
-            disabled={commandMutation.isPending}
-            className='transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
-          >
-            <Terminal />
-            {t('Generate install command')}
-          </Button>
-          {justCopied && (
-            <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'>
-              <Check className='size-3' />
-              {t('Copied')}
-            </span>
-          )}
-        </div>
+        <Button
+          variant='outline'
+          onClick={handleCopyOrGenerate}
+          disabled={commandMutation.isPending}
+        >
+          <Terminal />
+          {primaryActionLabel}
+        </Button>
         {outputBlock}
       </CardContent>
     </Card>
