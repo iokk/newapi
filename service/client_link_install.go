@@ -129,7 +129,7 @@ const rootDomain = '{{ROOT_DOMAIN}}'.toLowerCase()
 const isOwnedHost = u => {
   if (typeof u !== 'string' || !u) return false
   try {
-    const h = new URL(u).hostname.toLowerCase()
+    const h = new URL(u).host.toLowerCase()
     return hosts.has(h) || (rootDomain && (h === rootDomain || h.endsWith('.' + rootDomain)))
   } catch { return false }
 }
