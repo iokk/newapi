@@ -162,13 +162,19 @@ describe('BrandClientConfigExtra', () => {
       </QueryClientProvider>
     )
 
-    expect(screen.getByText('Connect Cursor in 3 steps')).toBeInTheDocument()
+    expect(screen.getByText('Quick connect Cursor')).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Cherry Studio / Universal' })
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /Copy API Key/ })
     ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Generate & copy dedicated key/ })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Copy all settings/ })
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /Manage API Keys/ })
     ).toHaveAttribute('href', '/keys')

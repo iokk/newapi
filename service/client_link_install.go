@@ -37,16 +37,19 @@ TMP_DEV="$HOME/.newapi-device.$$"
 TMP_JSON="$HOME/.newapi-new.$$.json"
 TMP_HDR="$HOME/.newapi-auth.$$"
 TMP_OUT="$HOME/.newapi-out.$$"
-cleanup() { rm -f "$TMP_DEV" "$TMP_JSON" "$TMP_HDR" "$TMP_OUT"; }
+TMP_D1="$HOME/.newapi-d1.$$"
+TMP_D2="$HOME/.newapi-d2.$$"
+TMP_D3="$HOME/.newapi-d3.$$"
+cleanup() { rm -f "$TMP_DEV" "$TMP_JSON" "$TMP_HDR" "$TMP_OUT" "$TMP_D1" "$TMP_D2" "$TMP_D3"; }
 trap cleanup EXIT INT TERM
 
 w=$(cat "$HOME/.workbuddy/device-id" 2>/dev/null || cat "$HOME/.workbuddy-ai/device-id" 2>/dev/null || true)
 h=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4}' || true)
 [ -n "$h" ] || h=$(cat /etc/machine-id 2>/dev/null || cat /proc/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Cryptography/MachineGuid 2>/dev/null | tr -d '\0\r\n' || uname -n)
 printf 'X-Client-Os: %s\nX-Client-Wb: %s\nX-Client-Hw: %s\n' "$(uname -s)" "$w" "$h" > "$TMP_DEV"
-c=$(curl -sS --max-time 30 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=workbuddy") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
+c=$(curl -sS --connect-timeout 3 --max-time 15 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=workbuddy") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
 case "$c" in k-*) ;; *) echo "$c"; exit 1;; esac
-http=$(curl -sS --max-time 60 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/models.json")
+http=$(curl -sS --connect-timeout 3 --max-time 25 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/models.json")
 rm -f "$TMP_DEV"
 if [ "$http" != "200" ]; then head -c 300 "$TMP_JSON" 2>/dev/null; echo; echo "下载失败（$http），请回到网页重新复制命令"; exit 1; fi
 
@@ -175,19 +178,39 @@ fs.writeFileSync(process.argv[2], "Authorization: Bearer " + key + "\n", { mode:
 console.log(chatM + "|" + respM)
 ' "$TMP_JSON" "$TMP_HDR" 2>/dev/null || true)
 
+doctor_hint() {
+  case "$1" in
+    401) echo "密钥无效或已禁用，请在网页「API 密钥」确认状态" ;;
+    402|403) echo "账户余额不足或当前密钥未授权该模型" ;;
+    404) echo "模型或接口路径不存在（Anthropic 请勿加 /v1）" ;;
+    429) echo "请求频率触发限流，请稍后重试" ;;
+    000) echo "网络连接或代理超时，请检查本地代理或网络" ;;
+    *) echo "请查看 {{BASE}}/client-config 极速体检面板" ;;
+  esac
+}
+
 if [ -s "$TMP_HDR" ]; then
   chmod 600 "$TMP_HDR" 2>/dev/null || true
   CHAT_MODEL=$(printf '%s' "$DOCTOR_META" | cut -d'|' -f1)
   RESP_MODEL=$(printf '%s' "$DOCTOR_META" | cut -d'|' -f2)
-  st=$(curl -sS --max-time 12 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" "{{API_BASE}}/v1/models" || echo "000")
-  if [ "$st" = "200" ]; then echo "✅ [1/3] 密钥鉴权通过（{{API_HOST}}）"; else echo "⚠️ [1/3] 密钥鉴权异常（HTTP $st），请检查余额或网络代理"; fi
+  # Run gateway probes in parallel so Doctor completes in ~1-2s instead of stacking latencies.
+  (curl -sS --connect-timeout 3 --max-time 10 -w "%{http_code}" -o /dev/null -H "@$TMP_HDR" "{{API_BASE}}/v1/models" || echo "000") > "$TMP_D1" &
   if [ -n "$CHAT_MODEL" ]; then
-    st=$(curl -sS --max-time 20 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$CHAT_MODEL\",\"max_tokens\":4,\"messages\":[{\"role\":\"user\",\"content\":\"OK\"}]}" "{{API_BASE}}/v1/chat/completions" || echo "000")
-    if [ "$st" = "200" ]; then echo "✅ [2/3] 对话协议（Chat）连通通过：$CHAT_MODEL"; else echo "⚠️ [2/3] 对话协议异常（HTTP $st，$CHAT_MODEL）"; fi
+    (curl -sS --connect-timeout 3 --max-time 15 -w "%{http_code}" -o /dev/null -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$CHAT_MODEL\",\"max_tokens\":4,\"messages\":[{\"role\":\"user\",\"content\":\"OK\"}]}" "{{API_BASE}}/v1/chat/completions" || echo "000") > "$TMP_D2" &
   fi
   if [ -n "$RESP_MODEL" ]; then
-    st=$(curl -sS --max-time 25 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$RESP_MODEL\",\"max_output_tokens\":16,\"input\":\"OK\"}" "{{API_BASE}}/v1/responses" || echo "000")
-    if [ "$st" = "200" ]; then echo "✅ [3/3] GPT Responses 协议连通通过：$RESP_MODEL"; else echo "⚠️ [3/3] GPT Responses 协议异常（HTTP $st，$RESP_MODEL）"; fi
+    (curl -sS --connect-timeout 3 --max-time 15 -w "%{http_code}" -o /dev/null -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$RESP_MODEL\",\"max_output_tokens\":16,\"input\":\"OK\"}" "{{API_BASE}}/v1/responses" || echo "000") > "$TMP_D3" &
+  fi
+  wait
+  st1=$(cat "$TMP_D1" 2>/dev/null || echo "000")
+  if [ "$st1" = "200" ]; then echo "✅ [1/3] 密钥鉴权通过（{{API_HOST}}）"; else echo "⚠️ [1/3] 密钥鉴权异常（HTTP $st1：$(doctor_hint "$st1")）"; fi
+  if [ -n "$CHAT_MODEL" ]; then
+    st2=$(cat "$TMP_D2" 2>/dev/null || echo "000")
+    if [ "$st2" = "200" ]; then echo "✅ [2/3] 对话协议（Chat）连通通过：$CHAT_MODEL"; else echo "⚠️ [2/3] 对话协议异常（HTTP $st2，$CHAT_MODEL：$(doctor_hint "$st2")）"; fi
+  fi
+  if [ -n "$RESP_MODEL" ]; then
+    st3=$(cat "$TMP_D3" 2>/dev/null || echo "000")
+    if [ "$st3" = "200" ]; then echo "✅ [3/3] GPT Responses 协议连通通过：$RESP_MODEL"; else echo "⚠️ [3/3] GPT Responses 协议异常（HTTP $st3，$RESP_MODEL：$(doctor_hint "$st3")）"; fi
   fi
 fi
 echo "完成。请在 WorkBuddy 的模型列表里选择新模型。"
@@ -280,9 +303,9 @@ trap cleanup EXIT INT TERM
 h=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4}' || true)
 [ -n "$h" ] || h=$(cat /etc/machine-id 2>/dev/null || uname -n)
 printf 'X-Client-Os: %s\nX-Client-Wb: \nX-Client-Hw: %s\n' "$(uname -s)" "$h" > "$TMP_DEV"
-c=$(curl -sS --max-time 30 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=claude") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
+c=$(curl -sS --connect-timeout 3 --max-time 15 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=claude") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
 case "$c" in k-*) ;; *) echo "$c"; exit 1;; esac
-http=$(curl -sS --max-time 60 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/claude-code.json")
+http=$(curl -sS --connect-timeout 3 --max-time 25 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/claude-code.json")
 rm -f "$TMP_DEV"
 if [ "$http" != "200" ]; then head -c 300 "$TMP_JSON" 2>/dev/null; echo; echo "下载失败（$http），请回到网页重新复制命令"; exit 1; fi
 
@@ -331,11 +354,11 @@ PYEOF
 echo "--- 正在执行 2 秒原生 Messages 协议自检 ---"
 DEF_M=$(printf '%s' "$CLAUDE_MODEL" | cut -d'|' -f1)
 BASE_U=$(printf '%s' "$CLAUDE_MODEL" | cut -d'|' -f2)
-st=$(curl -sS --max-time 25 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$DEF_M\",\"max_tokens\":8,\"messages\":[{\"role\":\"user\",\"content\":\"OK\"}]}" "$BASE_U/v1/messages" || echo "000")
+st=$(curl -sS --connect-timeout 3 --max-time 15 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$DEF_M\",\"max_tokens\":8,\"messages\":[{\"role\":\"user\",\"content\":\"OK\"}]}" "$BASE_U/v1/messages" || echo "000")
 if [ "$st" = "200" ]; then
   echo "✅ [1/1] Claude 原生 Messages 协议连通通过：$DEF_M"
 else
-  echo "⚠️ [1/1] Claude Messages 协议异常（HTTP $st，$DEF_M），请检查余额或网络"
+  echo "⚠️ [1/1] Claude Messages 协议异常（HTTP $st，$DEF_M），常见原因：401 密钥无效 / 402·403 余额或权限不足 / 000 网络超时，可前往 {{BASE}}/client-config 一键体检"
 fi
 echo "完成。重新打开或直接运行 claude 即可使用。"
 `
@@ -406,9 +429,9 @@ trap cleanup EXIT INT TERM
 h=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4}' || true)
 [ -n "$h" ] || h=$(cat /etc/machine-id 2>/dev/null || uname -n)
 printf 'X-Client-Os: %s\nX-Client-Wb: \nX-Client-Hw: %s\n' "$(uname -s)" "$h" > "$TMP_DEV"
-c=$(curl -sS --max-time 30 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=codex") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
+c=$(curl -sS --connect-timeout 3 --max-time 15 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=codex") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
 case "$c" in k-*) ;; *) echo "$c"; exit 1;; esac
-http=$(curl -sS --max-time 60 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/codex.json")
+http=$(curl -sS --connect-timeout 3 --max-time 25 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/codex.json")
 rm -f "$TMP_DEV"
 if [ "$http" != "200" ]; then head -c 300 "$TMP_JSON" 2>/dev/null; echo; echo "下载失败（$http），请回到网页重新复制命令"; exit 1; fi
 
@@ -492,11 +515,11 @@ PYEOF
 echo "--- 正在执行 2 秒原生 Responses 协议自检 ---"
 DEF_M=$(printf '%s' "$CODEX_META" | cut -d'|' -f1)
 BASE_U=$(printf '%s' "$CODEX_META" | cut -d'|' -f2)
-st=$(curl -sS --max-time 25 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$DEF_M\",\"max_output_tokens\":16,\"input\":\"OK\"}" "$BASE_U/responses" || echo "000")
+st=$(curl -sS --connect-timeout 3 --max-time 15 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" -H "Content-Type: application/json" -d "{\"model\":\"$DEF_M\",\"max_output_tokens\":16,\"input\":\"OK\"}" "$BASE_U/responses" || echo "000")
 if [ "$st" = "200" ]; then
   echo "✅ [1/1] Codex 原生 Responses 协议连通通过：$DEF_M"
 else
-  echo "⚠️ [1/1] Codex Responses 协议异常（HTTP $st，$DEF_M），请检查余额或网络"
+  echo "⚠️ [1/1] Codex Responses 协议异常（HTTP $st，$DEF_M），常见原因：401 密钥无效 / 402·403 余额或权限不足 / 000 网络超时，可前往 {{BASE}}/client-config 一键体检"
 fi
 echo "完成。重新打开或直接运行 codex 即可使用。"
 `
@@ -586,9 +609,9 @@ h=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUI
 [ -n "$h" ] || h=$(cat /etc/machine-id 2>/dev/null || uname -n)
 [ -n "$w" ] || w="$h"
 printf 'X-Client-Os: %s\nX-Client-Wb: %s\nX-Client-Hw: %s\n' "$(uname -s)" "$w" "$h" > "$TMP_DEV"
-c=$(curl -sS --max-time 30 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=dsh") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
+c=$(curl -sS --connect-timeout 3 --max-time 15 -H "@$TMP_DEV" "{{BASE}}/c/{{CODE}}/code?t=dsh") || { echo "网络连不上 {{HOST}}，请稍后再试"; exit 1; }
 case "$c" in k-*) ;; *) echo "$c"; exit 1;; esac
-http=$(curl -sS --max-time 60 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/dsh.json")
+http=$(curl -sS --connect-timeout 3 --max-time 25 -w "%{http_code}" -o "$TMP_JSON" -H "@$TMP_DEV" "{{BASE}}/k/$c/dsh.json")
 rm -f "$TMP_DEV"
 if [ "$http" != "200" ]; then head -c 300 "$TMP_JSON" 2>/dev/null; echo; echo "下载失败（$http），请回到网页重新复制命令"; exit 1; fi
 
@@ -741,11 +764,11 @@ print(f"✅ 已更新凭据文件（权限 600）：{cred_path}")
 PYEOF
 
 echo "--- 正在执行 2 秒网关连通性自检 ---"
-st=$(curl -sS --max-time 12 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" "{{API_BASE}}/v1/models" || echo "000")
+st=$(curl -sS --connect-timeout 3 --max-time 10 -w "%{http_code}" -o "$TMP_OUT" -H "@$TMP_HDR" "{{API_BASE}}/v1/models" || echo "000")
 if [ "$st" = "200" ]; then
   echo "✅ [1/1] DSH 密钥鉴权与网关连通通过（{{API_HOST}}）"
 else
-  echo "⚠️ [1/1] DSH 网关连通异常（HTTP $st），请检查余额或网络"
+  echo "⚠️ [1/1] DSH 网关连通异常（HTTP $st），常见原因：401 密钥无效 / 402·403 余额不足 / 000 网络超时，可前往 {{BASE}}/client-config 一键体检"
 fi
 echo "完成。无需重启，在 DeepSeek Harness 模型选择里切换新模型即可使用。"
 `
