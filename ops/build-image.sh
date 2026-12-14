@@ -19,7 +19,7 @@ set -eu
 UPSTREAM_TAG="${1:?usage: build-image.sh <upstream-tag> <build-number>}"
 BUILD_N="${2:?usage: build-image.sh <upstream-tag> <build-number>}"
 IMAGE_TAG="${UPSTREAM_TAG}-bozzii.${BUILD_N}"
-IMAGE="ghcr.io/iokk/bozzii-new-api:${IMAGE_TAG}"
+IMAGE="ghcr.io/iokk/newapi:${IMAGE_TAG}"
 
 # Refuse to build a tree that is not exactly what we claim to be.
 git rev-parse -q --verify "refs/tags/${UPSTREAM_TAG}" >/dev/null || { echo "unknown upstream tag ${UPSTREAM_TAG}" >&2; exit 1; }
