@@ -215,22 +215,22 @@ describe('client API key selection', () => {
     await user.click(selector)
     await user.click(await screen.findByRole('option', { name: /laptop/ }))
 
-    await user.click(
-      screen.getByRole('button', {
-        name: /More setup methods & advanced options/,
-      })
-    )
     await user.click(screen.getByRole('button', { name: 'Copy setup prompt' }))
     expect(
       await screen.findByRole('textbox', { name: 'Setup prompt' })
     ).toBeVisible()
+    await user.click(
+      screen.getByRole('button', {
+        name: /Developer & manual setup/,
+      })
+    )
     await user.click(
       screen.getByRole('button', { name: 'Generate share link' })
     )
     expect(
       await screen.findByRole('textbox', { name: 'Share link' })
     ).toBeVisible()
-    // Pre-warmed install command is immediately available without an extra generate click
+    // Pre-warmed install command is available inside the developer drawer without an extra generate click
     expect(
       await screen.findByRole('textbox', { name: 'Install command' })
     ).toBeVisible()
@@ -256,9 +256,6 @@ describe('client API key selection', () => {
       await screen.findByRole('option', { name: 'Automatic per-client key' })
     )
 
-    expect(
-      screen.queryByRole('textbox', { name: 'Setup prompt' })
-    ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('textbox', { name: 'Share link' })
     ).not.toBeInTheDocument()
@@ -328,11 +325,6 @@ describe('coding clients', () => {
       await user.click(screen.getByRole('tab', { name: fixture.tab }))
 
       await user.click(
-        screen.getByRole('button', {
-          name: /More setup methods & advanced options/,
-        })
-      )
-      await user.click(
         screen.getByRole('button', { name: 'Copy setup prompt' })
       )
       const prompt = await screen.findByRole('textbox', {
@@ -346,6 +338,11 @@ describe('coding clients', () => {
         token_id: 7,
       })
 
+      await user.click(
+        screen.getByRole('button', {
+          name: /Developer & manual setup/,
+        })
+      )
       await user.click(screen.getByRole('button', { name: 'Open CC Switch' }))
       const dialog = await screen.findByRole('dialog', {
         name: 'Import to CC Switch',
@@ -455,14 +452,22 @@ describe('responsive client tabs', () => {
     renderConfig()
     const user = userEvent.setup()
 
-    // Progressive disclosure: protocol rules are collapsed by default to reduce cognitive load
+    // Progressive disclosure: terminal command & protocol rules are collapsed by default for beginners
     expect(
       screen.queryByTestId('client-protocol-rules')
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('textbox', { name: 'Install command' })
+    ).not.toBeInTheDocument()
+    // Pre-warmed AI setup prompt & visible model refresh card are immediately ready
+    expect(
+      await screen.findByRole('textbox', { name: 'Setup prompt' })
+    ).toBeVisible()
+    expect(screen.getByTestId('model-refresh-card')).toBeVisible()
 
     await user.click(
       await screen.findByRole('button', {
-        name: /More setup methods & advanced options/,
+        name: /Developer & manual setup/,
       })
     )
     const wbRules = await screen.findByTestId('client-protocol-rules')
@@ -470,11 +475,11 @@ describe('responsive client tabs', () => {
     expect(wbRules).toHaveTextContent('Claude → Chat (Gateway translated)')
     expect(wbRules).not.toHaveTextContent('Claude → Messages')
 
-    // Switch to DSH and verify pre-warmed native Messages rule and Windows/Unix one-step installer work with 0 generate clicks
+    // Switch to DSH and verify developer drawer exposes native Messages rule and cross-OS installer
     await user.click(screen.getByRole('tab', { name: 'DeepSeek Harness' }))
     await user.click(
       screen.getByRole('button', {
-        name: /More setup methods & advanced options/,
+        name: /Developer & manual setup/,
       })
     )
     const dshRules = await screen.findByTestId('client-protocol-rules')
@@ -485,7 +490,7 @@ describe('responsive client tabs', () => {
     })
     expect(cmdBox).toHaveDisplayValue(/install\.sh\?t=dsh/)
 
-    await user.click(screen.getByRole('button', { name: 'Switch to Windows' }))
+    await user.click(screen.getByRole('button', { name: 'Windows' }))
     expect(cmdBox).toHaveDisplayValue(/install\.ps1\?t=dsh/)
   })
 
@@ -576,9 +581,9 @@ describe('responsive client tabs', () => {
       }
       if (url.startsWith('/api/log/self?')) {
         logCalls += 1
-        // First call captures baseline (id=10); subsequent call sees new request (id=11)
+        // First two calls capture baseline (id=10) for setup + refresh copies; 3rd call sees new request (id=11)
         const item =
-          logCalls === 1
+          logCalls <= 2
             ? {
                 id: 10,
                 type: 2,
@@ -610,14 +615,22 @@ describe('responsive client tabs', () => {
     await user.click(screen.getByRole('button', { name: 'Check connection' }))
     const bar = screen.getByTestId('live-handshake-bar')
     await waitFor(() => {
-      expect(bar).toHaveTextContent(/Gateway ready \(1 models/)
+      expect(bar).toHaveTextContent(/Account & network ready \(1 models/)
     })
     expect(bar).not.toHaveTextContent(/Connected to WorkBuddy/)
 
     await user.click(
-      await screen.findByRole('button', { name: 'Copy install command' })
+      await screen.findByRole('button', { name: 'Copy setup prompt' })
     )
-    expect(bar).toHaveTextContent(/Waiting for first request from WorkBuddy/)
+    expect(bar).toHaveTextContent(/Waiting for WorkBuddy/)
+
+    // Model refresh button also copies refresh prompt cleanly
+    await user.click(
+      screen.getByRole('button', { name: 'Copy refresh prompt' })
+    )
+    expect(copyToClipboard).toHaveBeenLastCalledWith(
+      expect.stringContaining('refresh the Acme model list')
+    )
 
     await user.click(screen.getByRole('button', { name: 'Check connection' }))
     await waitFor(() => {

@@ -8236,6 +8236,22 @@
     "Create User": "新建用户",
     "Update User": "编辑用户",
     "Command Palette": "命令面板",
-    "Toggle Sidebar": "切换侧边栏"
+    "Toggle Sidebar": "切换侧边栏",
+    "Please open {{url}} and refresh the {{name}} model list in {{product}} on my computer to the latest version while keeping my other providers intact.": "请打开 {{url}}，帮我把电脑上 {{product}} 里的 {{name}} 模型列表刷新到最新（保留我原来的其他供应商配置和聊天记录）。",
+    "One-step AI setup for {{product}}": "一键配置 {{product}}",
+    "No coding · Just paste & send": "不用写代码 · 像发微信一样简单",
+    "Click the button to copy this message": "点右侧按钮复制这句话",
+    "Paste & send it in {{product}} chat": "打开 {{product}}，粘贴到对话框发送",
+    "Wait a few seconds — ready to chat": "等几秒自动配好，直接开聊",
+    "Copied — paste in {{product}}": "已复制！去 {{product}} 粘贴发送",
+    "Waiting for {{product}}… Send the message above, then say \"Hello\" to verify automatically.": "正在等待 {{product}} 接入… 把刚才那句话发给它，再随便发一句「你好」就会自动变绿",
+    "Account & network ready ({{count}} models · {{ms}}ms). Paste the prompt into {{product}} and send a message.": "账号与网络正常（{{count}} 个可用模型 · {{ms}}ms），现在去 {{product}} 粘贴提示词并发送即可",
+    "After sending the prompt, say \"Hello\" in {{product}} or click Check connection to confirm.": "把提示词发给 {{product}} 后，随便发一句「你好」，这里会自动变绿确认成功",
+    "New models added? How to refresh your model list": "模型上新了？看不到新模型怎么刷新？",
+    "No reinstall needed — your chat history and other providers stay untouched. Copy and send the refresh prompt to {{product}}; if the new models do not appear immediately, restart {{product}}.": "不用重装，不会清空聊天记录，也不会影响你原有的其他供应商。点右侧复制刷新提示词发给 {{product}} 即可；如果下拉列表没立刻出现新模型，重启一下 {{product}} 就有了。",
+    "Copy refresh prompt": "一键复制刷新提示词",
+    "Refresh prompt copied": "已复制，去对话框发送即可",
+    "Developer & manual setup (optional)": "开发者与手动配置（可选）",
+    "Terminal command · Download file · Manual config · Protocol info": "命令行安装 · 下载配置 · 手动片段 · 协议信息"
   }
 }

@@ -23,10 +23,12 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   Download,
   Link2,
   Loader2,
   Radio,
+  RefreshCw,
   Sparkles,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -56,8 +58,13 @@ import {
   type ClientTarget,
   type ClientTargetProtocolSummary,
 } from '../api'
-import { buildClientPrompt, CLIENT_PRODUCTS } from '../lib/prompt'
+import {
+  buildClientPrompt,
+  buildClientRefreshPrompt,
+  CLIENT_PRODUCTS,
+} from '../lib/prompt'
 import { CCSwitchCard } from './cc-switch-card'
+import { ClientBrandIcon } from './client-brand-icon'
 import { TerminalInstallCard } from './terminal-install-card'
 
 type TargetPanelProps = {
@@ -96,9 +103,12 @@ export function TargetPanel(props: TargetPanelProps) {
   const { systemName } = useSystemConfig()
   const { copyToClipboard } = useCopyToClipboard()
   const cacheKey = `${props.target}:${props.tokenId}`
-  const [prompt, setPrompt] = useState(() => promptSessionCache.get(cacheKey) ?? '')
+  const [prompt, setPrompt] = useState(
+    () => promptSessionCache.get(cacheKey) ?? ''
+  )
   const [shareUrl, setShareUrl] = useState('')
   const [justCopied, setJustCopied] = useState(false)
+  const [justCopiedRefresh, setJustCopiedRefresh] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [handshake, setHandshake] = useState<HandshakeState>({ kind: 'idle' })
   const lastTriggerRef = useRef(0)
@@ -128,11 +138,17 @@ export function TargetPanel(props: TargetPanelProps) {
   useEffect(() => {
     setPrompt(promptSessionCache.get(cacheKey) ?? '')
     setJustCopied(false)
+    setJustCopiedRefresh(false)
     stopPolling()
     baselineLogIdRef.current = Number.MAX_SAFE_INTEGER
     handshakeStartedAtRef.current = null
     setHandshake({ kind: 'idle' })
   }, [cacheKey, stopPolling])
+
+  const prewarmedPrompt = sharedLinkQuery.data?.guide_url
+    ? buildClientPrompt(t, props.target, sharedLinkQuery.data.guide_url, systemName)
+    : ''
+  const activePrompt = prewarmedPrompt || prompt
 
   useEffect(
     () => () => {
@@ -236,32 +252,55 @@ export function TargetPanel(props: TargetPanelProps) {
     onError: () => setHandshake({ kind: 'error' }),
   })
 
-  const applyGeneratedLink = (link: ClientLink) => {
-    const text = buildClientPrompt(t, props.target, link.guide_url, systemName)
-    promptSessionCache.set(cacheKey, text)
-    void copyToClipboard(text)
-    setPrompt(text)
-    setJustCopied(true)
+  const applyGeneratedLink = (
+    link: ClientLink,
+    mode: 'setup' | 'refresh' = 'setup'
+  ) => {
+    const setupText = buildClientPrompt(
+      t,
+      props.target,
+      link.guide_url,
+      systemName
+    )
+    promptSessionCache.set(cacheKey, setupText)
+    setPrompt(setupText)
+
+    const copyText =
+      mode === 'refresh'
+        ? buildClientRefreshPrompt(t, props.target, link.guide_url, systemName)
+        : setupText
+    void copyToClipboard(copyText)
     startHandshakeListening()
-    const timerId = window.setTimeout(() => setJustCopied(false), 2400)
-    timersRef.current.push(timerId)
+
+    if (mode === 'refresh') {
+      setJustCopiedRefresh(true)
+      const timerId = window.setTimeout(() => setJustCopiedRefresh(false), 2600)
+      timersRef.current.push(timerId)
+    } else {
+      setJustCopied(true)
+      const timerId = window.setTimeout(() => setJustCopied(false), 2600)
+      timersRef.current.push(timerId)
+    }
   }
 
   const promptMutation = useMutation({
-    mutationFn: () => createClientLink(props.target, false, props.tokenId),
-    onSuccess: (link) => {
+    mutationFn: async (mode: 'setup' | 'refresh') => {
+      const link = await createClientLink(props.target, false, props.tokenId)
+      return { link, mode }
+    },
+    onSuccess: ({ link, mode }) => {
       queryClient.setQueryData(
         ['client-link', 'warm-code', props.target, props.tokenId],
         link
       )
-      applyGeneratedLink(link)
+      applyGeneratedLink(link, mode)
     },
     onError: (error) => handleServerError(error),
   })
 
-  const handleGeneratePrompt = () => {
+  const handleCopyPrompt = (mode: 'setup' | 'refresh' = 'setup') => {
     if (sharedLinkQuery.data) {
-      applyGeneratedLink(sharedLinkQuery.data)
+      applyGeneratedLink(sharedLinkQuery.data, mode)
       return
     }
     const now = Date.now()
@@ -269,7 +308,7 @@ export function TargetPanel(props: TargetPanelProps) {
       return
     }
     lastTriggerRef.current = now
-    promptMutation.mutate()
+    promptMutation.mutate(mode)
   }
 
   const shareMutation = useMutation({
@@ -295,6 +334,18 @@ export function TargetPanel(props: TargetPanelProps) {
     handshakeToneClass = 'bg-primary/5 text-foreground'
   }
 
+  const showPromptSkeleton =
+    (promptMutation.isPending ||
+      (sharedLinkQuery.isLoading && activePrompt === '')) &&
+    activePrompt === ''
+
+  let primaryPromptIcon = <Copy className='size-4' />
+  if (promptMutation.isPending) {
+    primaryPromptIcon = <Loader2 className='size-4 animate-spin' />
+  } else if (justCopied) {
+    primaryPromptIcon = <Check className='size-4' />
+  }
+
   return (
     <div className='space-y-3'>
       <Card className='relative gap-0 overflow-hidden py-0'>
@@ -303,22 +354,106 @@ export function TargetPanel(props: TargetPanelProps) {
           className='from-primary via-sky-500/70 to-transparent h-[2px] w-full bg-gradient-to-r'
         />
         <CardContent className='divide-border divide-y p-0'>
-          <div className='p-4'>
-            <TerminalInstallCard
-              target={props.target}
-              tokenId={props.tokenId}
-              primary
-              scenarioLabel={props.scenarioLabel}
-              sharedLink={sharedLinkQuery.data ?? null}
-              sharedLinkLoading={sharedLinkQuery.isLoading}
-              onLinkResolved={(link) =>
-                queryClient.setQueryData(
-                  ['client-link', 'warm-code', props.target, props.tokenId],
-                  link
-                )
-              }
-              onCopied={startHandshakeListening}
-            />
+          <div className='space-y-3 p-4'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <div className='flex flex-wrap items-center gap-2'>
+                <ClientBrandIcon client={props.target} size={18} />
+                <span className='text-sm font-semibold tracking-tight'>
+                  {t('One-step AI setup for {{product}}', { product })}
+                </span>
+                {props.scenarioLabel && (
+                  <Badge
+                    variant='secondary'
+                    className='h-5 px-1.5 font-normal text-[11px]'
+                  >
+                    {props.scenarioLabel}
+                  </Badge>
+                )}
+              </div>
+              <Badge
+                variant='outline'
+                className='h-5 gap-1 border-emerald-500/30 bg-emerald-500/10 px-2 font-normal text-[11px] text-emerald-700 dark:text-emerald-400'
+              >
+                <Sparkles className='size-3' aria-hidden='true' />
+                {t('No coding · Just paste & send')}
+              </Badge>
+            </div>
+
+            <ol className='text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs'>
+              <li className='inline-flex items-center gap-1.5'>
+                <span className='bg-primary/15 text-primary inline-flex size-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold'>
+                  1
+                </span>
+                <span>{t('Click the button to copy this message')}</span>
+              </li>
+              <li className='inline-flex items-center gap-1.5'>
+                <span className='bg-primary/15 text-primary inline-flex size-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold'>
+                  2
+                </span>
+                <span>
+                  {t('Paste & send it in {{product}} chat', { product })}
+                </span>
+              </li>
+              <li className='inline-flex items-center gap-1.5'>
+                <span className='bg-primary/15 text-primary inline-flex size-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold'>
+                  3
+                </span>
+                <span>{t('Wait a few seconds — ready to chat')}</span>
+              </li>
+            </ol>
+
+            <div className='flex flex-col gap-2 sm:flex-row sm:items-stretch'>
+              <div className='min-w-0 flex-1'>
+                {showPromptSkeleton && (
+                  <div
+                    aria-busy='true'
+                    aria-label={t('Generating setup prompt')}
+                    className='bg-muted/30 flex h-14 flex-col justify-center gap-1.5 rounded-lg border px-3'
+                  >
+                    <div className='bg-muted h-3 w-4/5 animate-pulse rounded' />
+                    <div className='bg-muted h-3 w-1/2 animate-pulse rounded' />
+                  </div>
+                )}
+                {!showPromptSkeleton && activePrompt !== '' && (
+                  <div
+                    className={cn(
+                      'flex items-start gap-2 rounded-lg border px-2.5 py-1.5 transition-colors duration-150',
+                      justCopied
+                        ? 'border-emerald-500/50 bg-emerald-500/10'
+                        : 'border-input bg-muted/30'
+                    )}
+                  >
+                    <Textarea
+                      readOnly
+                      value={activePrompt}
+                      rows={2}
+                      aria-label={t('Setup prompt')}
+                      className='min-h-0 flex-1 resize-none border-0 bg-transparent px-0.5 py-0.5 text-xs leading-relaxed shadow-none focus-visible:ring-0'
+                    />
+                    <CopyButton
+                      value={activePrompt}
+                      variant='ghost'
+                      size='sm'
+                      className='mt-0.5 h-7 shrink-0 px-2'
+                    />
+                  </div>
+                )}
+              </div>
+              <Button
+                onClick={() => handleCopyPrompt('setup')}
+                disabled={promptMutation.isPending}
+                className={cn(
+                  'h-auto min-h-10 shrink-0 px-4 transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none',
+                  justCopied &&
+                    'bg-emerald-600 text-white hover:bg-emerald-600/90'
+                )}
+              >
+                {primaryPromptIcon}
+                {justCopied
+                  ? t('Copied — paste in {{product}}', { product })
+                  : t('Copy setup prompt')}
+              </Button>
+            </div>
           </div>
 
           <div
@@ -354,7 +489,7 @@ export function TargetPanel(props: TargetPanelProps) {
                   </span>
                   <span>
                     {t(
-                      'Waiting for first request from {{product}}… Send a message after setup to verify automatically.',
+                      'Waiting for {{product}}… Send the message above, then say "Hello" to verify automatically.',
                       { product }
                     )}
                   </span>
@@ -368,7 +503,7 @@ export function TargetPanel(props: TargetPanelProps) {
                   />
                   <span>
                     {t(
-                      'Gateway ready ({{count}} models · {{ms}}ms). Run the command above and send a message in {{product}}.',
+                      'Account & network ready ({{count}} models · {{ms}}ms). Paste the prompt into {{product}} and send a message.',
                       {
                         count: handshake.modelCount,
                         ms: handshake.latencyMs,
@@ -393,7 +528,7 @@ export function TargetPanel(props: TargetPanelProps) {
                   />
                   <span>
                     {t(
-                      'After running the command, send a message in {{product}} or click Check connection to verify.',
+                      'After sending the prompt, say "Hello" in {{product}} or click Check connection to confirm.',
                       { product }
                     )}
                   </span>
@@ -439,6 +574,52 @@ export function TargetPanel(props: TargetPanelProps) {
         </CardContent>
       </Card>
 
+      <Card
+        data-testid='model-refresh-card'
+        className='gap-0 overflow-hidden py-0'
+      >
+        <div className='flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between'>
+          <div className='flex min-w-0 items-start gap-2.5'>
+            <RefreshCw
+              className='text-primary mt-0.5 size-4 shrink-0'
+              aria-hidden='true'
+            />
+            <div className='min-w-0 space-y-1'>
+              <div className='text-sm font-medium tracking-tight'>
+                {t('New models added? How to refresh your model list')}
+              </div>
+              <p className='text-muted-foreground text-xs leading-relaxed'>
+                {t(
+                  'No reinstall needed — your chat history and other providers stay untouched. Copy and send the refresh prompt to {{product}}; if the new models do not appear immediately, restart {{product}}.',
+                  { product }
+                )}
+              </p>
+            </div>
+          </div>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => handleCopyPrompt('refresh')}
+            disabled={promptMutation.isPending}
+            className={cn(
+              'h-8 shrink-0 gap-1.5 px-3 text-xs',
+              justCopiedRefresh &&
+                'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+            )}
+          >
+            {justCopiedRefresh ? (
+              <Check className='size-3.5' aria-hidden='true' />
+            ) : (
+              <RefreshCw className='size-3.5' aria-hidden='true' />
+            )}
+            {justCopiedRefresh
+              ? t('Refresh prompt copied')
+              : t('Copy refresh prompt')}
+          </Button>
+        </div>
+      </Card>
+
       <Card className='gap-0 overflow-hidden py-0'>
         <button
           type='button'
@@ -448,10 +629,10 @@ export function TargetPanel(props: TargetPanelProps) {
         >
           <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
             <span className='text-foreground text-xs font-medium'>
-              {t('More setup methods & advanced options')}
+              {t('Developer & manual setup (optional)')}
             </span>
             <span className='text-muted-foreground text-xs'>
-              {t('AI prompt · Download file · Manual config · Protocol info')}
+              {t('Terminal command · Download file · Manual config · Protocol info')}
             </span>
           </div>
           <ChevronDown
@@ -465,69 +646,20 @@ export function TargetPanel(props: TargetPanelProps) {
 
         {showMore && (
           <div className='border-border divide-border divide-y border-t'>
-            <div className='space-y-2.5 px-4 py-3'>
-              <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-                <div className='min-w-0 space-y-0.5'>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <Sparkles
-                      className='text-muted-foreground size-3.5 shrink-0'
-                      aria-hidden='true'
-                    />
-                    <span className='text-sm font-medium tracking-tight'>
-                      {t('Copy setup prompt (no terminal)')}
-                    </span>
-                  </div>
-                  <p className='text-muted-foreground text-xs leading-relaxed'>
-                    {t(
-                      'Paste into {{product}} chat to auto-configure or refresh the model list without exposing your API key.',
-                      { product }
-                    )}
-                  </p>
-                </div>
-                <div className='flex shrink-0 flex-wrap items-center gap-2'>
-                  {justCopied && (
-                    <span className='inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400'>
-                      <Check className='size-3.5' />
-                      {t('Copied')}
-                    </span>
-                  )}
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={handleGeneratePrompt}
-                    disabled={promptMutation.isPending}
-                    className='h-8 transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none'
-                  >
-                    <Sparkles className='size-3.5' />
-                    {t('Copy setup prompt')}
-                  </Button>
-                </div>
-              </div>
-
-              {promptMutation.isPending && (
-                <div
-                  aria-busy='true'
-                  aria-label={t('Generating setup prompt')}
-                  className='bg-muted/30 space-y-2 rounded-md border p-2.5'
-                >
-                  <div className='bg-muted h-3.5 w-3/4 animate-pulse rounded' />
-                  <div className='bg-muted h-3.5 w-1/2 animate-pulse rounded' />
-                </div>
-              )}
-
-              {!promptMutation.isPending && prompt !== '' && (
-                <div className='flex items-start gap-2 rounded-lg border border-input bg-muted/25 p-1.5'>
-                  <Textarea
-                    readOnly
-                    value={prompt}
-                    rows={2}
-                    aria-label={t('Setup prompt')}
-                    className='min-h-0 resize-none border-0 bg-transparent px-1.5 py-1 font-mono text-xs shadow-none focus-visible:ring-0'
-                  />
-                  <CopyButton value={prompt} variant='ghost' size='sm' />
-                </div>
-              )}
-            </div>
+            <TerminalInstallCard
+              target={props.target}
+              tokenId={props.tokenId}
+              embedded
+              sharedLink={sharedLinkQuery.data ?? null}
+              sharedLinkLoading={sharedLinkQuery.isLoading}
+              onLinkResolved={(link) =>
+                queryClient.setQueryData(
+                  ['client-link', 'warm-code', props.target, props.tokenId],
+                  link
+                )
+              }
+              onCopied={startHandshakeListening}
+            />
 
             {(props.target === 'claude' || props.target === 'codex') && (
               <CCSwitchCard
