@@ -9,7 +9,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/url" // CUSTOM(brand): parse ApiInfo gateway URL
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -353,6 +355,7 @@ func ClientConfigBody(userID int, target string, tokenID int) ([]byte, error) {
 		if len(models) == 0 {
 			return nil, ErrClientLinkUnavailable
 		}
+		sortClientLinkModels(models, func(id string) string { return id })
 		if target == "codex" {
 			return common.Marshal(map[string]any{
 				"api_key": apiKey, "base_url": ClientLinkAPIBase() + "/v1", // CUSTOM(brand): use API gateway base
@@ -422,6 +425,10 @@ func ClientConfigBody(userID int, target string, tokenID int) ([]byte, error) {
 	if len(filtered) == 0 {
 		return nil, ErrClientLinkUnavailable
 	}
+	sortClientLinkModels(filtered, func(e map[string]any) string {
+		id, _ := e["id"].(string)
+		return id
+	})
 	return common.Marshal(filtered)
 }
 
@@ -808,6 +815,33 @@ func filterDshProvidersYAML(raw string, allowed map[string]struct{}) string {
 		targetNode.Content = append(targetNode.Content, dshModelYAMLNode(id))
 		changed = true
 	}
+	for _, modelsNode := range []*yaml.Node{claudeModelsNode, openaiResponsesNode, openaiChatNode} {
+		if modelsNode == nil || len(modelsNode.Content) < 2 {
+			continue
+		}
+		before := make([]string, len(modelsNode.Content))
+		for i, n := range modelsNode.Content {
+			if idNode := yamlMapValue(n, "id"); idNode != nil {
+				before[i] = idNode.Value
+			}
+		}
+		sortClientLinkModels(modelsNode.Content, func(n *yaml.Node) string {
+			if idNode := yamlMapValue(n, "id"); idNode != nil {
+				return idNode.Value
+			}
+			return ""
+		})
+		for i, n := range modelsNode.Content {
+			id := ""
+			if idNode := yamlMapValue(n, "id"); idNode != nil {
+				id = idNode.Value
+			}
+			if before[i] != id {
+				changed = true
+				break
+			}
+		}
+	}
 	if !changed {
 		return raw
 	}
@@ -895,4 +929,109 @@ func findOrCreateAnonymousUser(deviceHash string, inviterID int) (int, error) {
 		return 0, err
 	}
 	return user.Id, nil
+}
+
+// CUSTOM(brand): deterministic vendor-category sorting for all client config outputs
+// (WorkBuddy models.json, Claude Code, Codex, and DeepSeek Harness).
+func sortClientLinkModels[T any](items []T, idOf func(T) string) {
+	slices.SortStableFunc(items, func(a, b T) int {
+		return compareClientLinkModels(idOf(a), idOf(b))
+	})
+}
+
+func isOpenAIReasoningModelID(id string) bool {
+	for _, prefix := range []string{"o1", "o3", "o4"} {
+		if id == prefix || strings.HasPrefix(id, prefix+"-") {
+			return true
+		}
+	}
+	return false
+}
+
+func clientLinkModelVendorRank(modelID string) int {
+	id := strings.ToLower(strings.TrimSpace(modelID))
+	switch {
+	case strings.HasPrefix(id, "claude-") || strings.HasPrefix(id, "anthropic/"):
+		return 0 // Anthropic / Claude
+	case strings.HasPrefix(id, "gpt-") || strings.HasPrefix(id, "chatgpt-") ||
+		strings.HasPrefix(id, "openai/") || isOpenAIReasoningModelID(id):
+		return 1 // OpenAI / GPT
+	case strings.HasPrefix(id, "deepseek") || strings.Contains(id, "/deepseek"):
+		return 2 // DeepSeek
+	case strings.HasPrefix(id, "gemini") || strings.HasPrefix(id, "gemma") || strings.HasPrefix(id, "google/"):
+		return 3 // Google / Gemini
+	case strings.HasPrefix(id, "glm-") || strings.HasPrefix(id, "chatglm") || strings.HasPrefix(id, "zhipu"):
+		return 4 // Zhipu / GLM
+	case strings.HasPrefix(id, "qwen") || strings.HasPrefix(id, "qwq"):
+		return 5 // Qwen
+	case strings.HasPrefix(id, "kimi") || strings.HasPrefix(id, "moonshot"):
+		return 6 // Moonshot / Kimi
+	case strings.HasPrefix(id, "minimax") || strings.HasPrefix(id, "abab"):
+		return 7 // MiniMax
+	case strings.HasPrefix(id, "grok") || strings.HasPrefix(id, "x-ai/"):
+		return 8 // xAI / Grok
+	default:
+		return 9 // Other
+	}
+}
+
+func clientLinkClaudeTierRank(id string) int {
+	switch {
+	case strings.Contains(id, "opus"):
+		return 0
+	case strings.Contains(id, "sonnet"):
+		return 1
+	case strings.Contains(id, "haiku"):
+		return 2
+	default:
+		return 3
+	}
+}
+
+func extractModelVersionNums(id string) []int {
+	var nums []int
+	n := len(id)
+	for i := 0; i < n; {
+		if id[i] >= '0' && id[i] <= '9' {
+			j := i
+			for j < n && id[j] >= '0' && id[j] <= '9' {
+				j++
+			}
+			if v, err := strconv.Atoi(id[i:j]); err == nil {
+				nums = append(nums, v)
+			}
+			i = j
+		} else {
+			i++
+		}
+	}
+	return nums
+}
+
+func compareClientLinkModels(a, b string) int {
+	ra, rb := clientLinkModelVendorRank(a), clientLinkModelVendorRank(b)
+	if ra != rb {
+		return ra - rb
+	}
+	la, lb := strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b))
+	if ra == 0 {
+		ta, tb := clientLinkClaudeTierRank(la), clientLinkClaudeTierRank(lb)
+		if ta != tb {
+			return ta - tb
+		}
+	}
+	// Compare numeric version runs descending (e.g. gpt-6.2 > gpt-6.1 > gpt-5.6).
+	va, vb := extractModelVersionNums(la), extractModelVersionNums(lb)
+	for i := 0; i < len(va) && i < len(vb); i++ {
+		if va[i] != vb[i] {
+			return vb[i] - va[i]
+		}
+	}
+	if len(va) != len(vb) {
+		return len(vb) - len(va)
+	}
+	if c := strings.Compare(la, lb); c != 0 {
+		return c
+	}
+	return strings.Compare(a, b)
 }

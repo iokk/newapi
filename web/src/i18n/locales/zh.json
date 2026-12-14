@@ -8252,6 +8252,9 @@
     "Copy refresh prompt": "一键复制刷新提示词",
     "Refresh prompt copied": "已复制，去对话框发送即可",
     "Developer & manual setup (optional)": "开发者与手动配置（可选）",
-    "Terminal command · Download file · Manual config · Protocol info": "命令行安装 · 下载配置 · 手动片段 · 协议信息"
+    "Terminal command · Download file · Manual config · Protocol info": "命令行安装 · 下载配置 · 手动片段 · 协议信息",
+    "Only updates models belonging to this site (sorted by vendor) — your chat history and other custom providers stay untouched. If new models do not appear immediately, restart {{product}}.": "仅更新本站域名对应的模型并按厂商自动排序，不会清空聊天记录，也不会影响你原有的其他自定义供应商。如果下拉列表没立刻出现新模型，重启一下 {{product}} 就有了。",
+    "Copy this command and run it in Terminal on your computer. It backs up and merges only entries belonging to this site.": "复制后在电脑终端运行，脚本会自动备份并只替换本站域名对应的条目，完整保留其他自定义配置。",
+    "Verify Base URL matches this client ({{url}}) and check available models.": "请核对当前客户端的接口地址（{{url}}），并确认所用模型 ID 在可用列表中。"
   }
 }

@@ -95,17 +95,11 @@ function formatProtocolLabel(protocol: string): string {
   }
 }
 
-const promptSessionCache = new Map<string, string>()
-
 export function TargetPanel(props: TargetPanelProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { systemName } = useSystemConfig()
   const { copyToClipboard } = useCopyToClipboard()
-  const cacheKey = `${props.target}:${props.tokenId}`
-  const [prompt, setPrompt] = useState(
-    () => promptSessionCache.get(cacheKey) ?? ''
-  )
   const [shareUrl, setShareUrl] = useState('')
   const [justCopied, setJustCopied] = useState(false)
   const [justCopiedRefresh, setJustCopiedRefresh] = useState(false)
@@ -116,18 +110,20 @@ export function TargetPanel(props: TargetPanelProps) {
   const pollIntervalRef = useRef<number | null>(null)
   const baselineLogIdRef = useRef<number>(Number.MAX_SAFE_INTEGER)
   const handshakeStartedAtRef = useRef<number | null>(null)
+  const handshakeGenRef = useRef<number>(0)
   const pollCountRef = useRef<number>(0)
   const product = CLIENT_PRODUCTS[props.target]
   const downloadMeta = getBrandDownloadMeta(props.target, t)
 
   const stopPolling = useCallback(() => {
+    handshakeGenRef.current += 1
     if (pollIntervalRef.current !== null) {
       window.clearInterval(pollIntervalRef.current)
       pollIntervalRef.current = null
     }
   }, [])
 
-  // Pre-warm one reusable link code per (target, tokenId) so install command & prompt require zero extra wait.
+  // Pre-warm one reusable link code per (target, tokenId) so setup & refresh prompts require zero extra wait.
   const sharedLinkQuery = useQuery<ClientLink>({
     queryKey: ['client-link', 'warm-code', props.target, props.tokenId],
     queryFn: () => createClientLink(props.target, false, props.tokenId),
@@ -136,19 +132,22 @@ export function TargetPanel(props: TargetPanelProps) {
   })
 
   useEffect(() => {
-    setPrompt(promptSessionCache.get(cacheKey) ?? '')
     setJustCopied(false)
     setJustCopiedRefresh(false)
     stopPolling()
     baselineLogIdRef.current = Number.MAX_SAFE_INTEGER
     handshakeStartedAtRef.current = null
     setHandshake({ kind: 'idle' })
-  }, [cacheKey, stopPolling])
+  }, [props.target, props.tokenId, stopPolling])
 
-  const prewarmedPrompt = sharedLinkQuery.data?.guide_url
-    ? buildClientPrompt(t, props.target, sharedLinkQuery.data.guide_url, systemName)
+  const activePrompt = sharedLinkQuery.data?.guide_url
+    ? buildClientPrompt(
+        t,
+        props.target,
+        sharedLinkQuery.data.guide_url,
+        systemName
+      )
     : ''
-  const activePrompt = prewarmedPrompt || prompt
 
   useEffect(
     () => () => {
@@ -193,6 +192,7 @@ export function TargetPanel(props: TargetPanelProps) {
 
   const startHandshakeListening = useCallback(() => {
     stopPolling()
+    const gen = handshakeGenRef.current
     pollCountRef.current = 0
     handshakeStartedAtRef.current = Math.floor(Date.now() / 1000)
     baselineLogIdRef.current = Number.MAX_SAFE_INTEGER
@@ -201,12 +201,19 @@ export function TargetPanel(props: TargetPanelProps) {
     void (async () => {
       try {
         const baseline = await getUserLogs({ p: 1, page_size: 1 })
+        if (handshakeGenRef.current !== gen) return
         baselineLogIdRef.current = baseline?.data?.items?.[0]?.id ?? 0
       } catch {
+        if (handshakeGenRef.current !== gen) return
         baselineLogIdRef.current = 0
       }
 
+      if (handshakeGenRef.current !== gen) return
       pollIntervalRef.current = window.setInterval(() => {
+        if (handshakeGenRef.current !== gen) {
+          stopPolling()
+          return
+        }
         pollCountRef.current += 1
         if (pollCountRef.current > 30) {
           stopPolling()
@@ -216,6 +223,7 @@ export function TargetPanel(props: TargetPanelProps) {
           return
         }
         void probeLatestSuccessLog().then((model) => {
+          if (handshakeGenRef.current !== gen) return
           if (model) {
             stopPolling()
             setHandshake({ kind: 'connected', model })
@@ -256,19 +264,10 @@ export function TargetPanel(props: TargetPanelProps) {
     link: ClientLink,
     mode: 'setup' | 'refresh' = 'setup'
   ) => {
-    const setupText = buildClientPrompt(
-      t,
-      props.target,
-      link.guide_url,
-      systemName
-    )
-    promptSessionCache.set(cacheKey, setupText)
-    setPrompt(setupText)
-
     const copyText =
       mode === 'refresh'
         ? buildClientRefreshPrompt(t, props.target, link.guide_url, systemName)
-        : setupText
+        : buildClientPrompt(t, props.target, link.guide_url, systemName)
     void copyToClipboard(copyText)
     startHandshakeListening()
 
@@ -417,7 +416,7 @@ export function TargetPanel(props: TargetPanelProps) {
                 {!showPromptSkeleton && activePrompt !== '' && (
                   <div
                     className={cn(
-                      'flex items-start gap-2 rounded-lg border px-2.5 py-1.5 transition-colors duration-150',
+                      'flex items-start rounded-lg border px-3 py-2 transition-colors duration-150',
                       justCopied
                         ? 'border-emerald-500/50 bg-emerald-500/10'
                         : 'border-input bg-muted/30'
@@ -428,13 +427,7 @@ export function TargetPanel(props: TargetPanelProps) {
                       value={activePrompt}
                       rows={2}
                       aria-label={t('Setup prompt')}
-                      className='min-h-0 flex-1 resize-none border-0 bg-transparent px-0.5 py-0.5 text-xs leading-relaxed shadow-none focus-visible:ring-0'
-                    />
-                    <CopyButton
-                      value={activePrompt}
-                      variant='ghost'
-                      size='sm'
-                      className='mt-0.5 h-7 shrink-0 px-2'
+                      className='min-h-0 flex-1 resize-none border-0 bg-transparent p-0 text-xs leading-relaxed shadow-none focus-visible:ring-0'
                     />
                   </div>
                 )}
@@ -454,6 +447,50 @@ export function TargetPanel(props: TargetPanelProps) {
                   : t('Copy setup prompt')}
               </Button>
             </div>
+          </div>
+
+          <div
+            data-testid='model-refresh-card'
+            className='bg-muted/20 flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between'
+          >
+            <div className='flex min-w-0 items-start gap-2.5'>
+              <RefreshCw
+                className='text-primary mt-0.5 size-4 shrink-0'
+                aria-hidden='true'
+              />
+              <div className='min-w-0 space-y-0.5'>
+                <div className='text-xs font-medium tracking-tight sm:text-sm'>
+                  {t('New models added? How to refresh your model list')}
+                </div>
+                <p className='text-muted-foreground text-xs leading-relaxed'>
+                  {t(
+                    'Only updates models belonging to this site (sorted by vendor) — your chat history and other custom providers stay untouched. If new models do not appear immediately, restart {{product}}.',
+                    { product }
+                  )}
+                </p>
+              </div>
+            </div>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => handleCopyPrompt('refresh')}
+              disabled={promptMutation.isPending}
+              className={cn(
+                'h-8 shrink-0 gap-1.5 px-3 text-xs',
+                justCopiedRefresh &&
+                  'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+              )}
+            >
+              {justCopiedRefresh ? (
+                <Check className='size-3.5' aria-hidden='true' />
+              ) : (
+                <RefreshCw className='size-3.5' aria-hidden='true' />
+              )}
+              {justCopiedRefresh
+                ? t('Refresh prompt copied')
+                : t('Copy refresh prompt')}
+            </Button>
           </div>
 
           <div
@@ -572,52 +609,6 @@ export function TargetPanel(props: TargetPanelProps) {
             </div>
           </div>
         </CardContent>
-      </Card>
-
-      <Card
-        data-testid='model-refresh-card'
-        className='gap-0 overflow-hidden py-0'
-      >
-        <div className='flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between'>
-          <div className='flex min-w-0 items-start gap-2.5'>
-            <RefreshCw
-              className='text-primary mt-0.5 size-4 shrink-0'
-              aria-hidden='true'
-            />
-            <div className='min-w-0 space-y-1'>
-              <div className='text-sm font-medium tracking-tight'>
-                {t('New models added? How to refresh your model list')}
-              </div>
-              <p className='text-muted-foreground text-xs leading-relaxed'>
-                {t(
-                  'No reinstall needed — your chat history and other providers stay untouched. Copy and send the refresh prompt to {{product}}; if the new models do not appear immediately, restart {{product}}.',
-                  { product }
-                )}
-              </p>
-            </div>
-          </div>
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => handleCopyPrompt('refresh')}
-            disabled={promptMutation.isPending}
-            className={cn(
-              'h-8 shrink-0 gap-1.5 px-3 text-xs',
-              justCopiedRefresh &&
-                'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-            )}
-          >
-            {justCopiedRefresh ? (
-              <Check className='size-3.5' aria-hidden='true' />
-            ) : (
-              <RefreshCw className='size-3.5' aria-hidden='true' />
-            )}
-            {justCopiedRefresh
-              ? t('Refresh prompt copied')
-              : t('Copy refresh prompt')}
-          </Button>
-        </div>
       </Card>
 
       <Card className='gap-0 overflow-hidden py-0'>

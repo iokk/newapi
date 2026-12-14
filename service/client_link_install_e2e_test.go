@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/setting/console_setting"
@@ -95,12 +96,16 @@ func TestClientLinkInstallScriptsSyntaxAndEndToEndSelfHeal(t *testing.T) {
 		return string(out)
 	}
 
-	t.Run("workbuddy self-heals conflicts and preserves third-party models", func(t *testing.T) {
+	t.Run("workbuddy replaces only owned-domain entries and preserves third-party models even with same ID", func(t *testing.T) {
 		home := t.TempDir()
 		wbDir := filepath.Join(home, ".workbuddy")
 		require.NoError(t, os.MkdirAll(wbDir, 0o755))
+		// 1. Owned-domain stale entry (srv.URL) -> MUST be replaced & cleaned
+		// 2. Third-party entry with SAME ID ("gpt-6.2-sol") on another domain -> MUST stay untouched
+		// 3. Local Ollama entry -> MUST stay untouched
 		oldModels := `[
-			{"id":"gpt-6.2-sol","url":"https://broken.manual.example/v1/responses","apiKey":"old-broken","useCustomProtocol":true},
+			{"id":"gpt-6.2-sol","url":"` + srv.URL + `/v1/responses","apiKey":"old-site-key","useCustomProtocol":true},
+			{"id":"gpt-6.2-sol","url":"https://other-relay.example/v1/chat/completions","apiKey":"user-custom-key"},
 			{"id":"my-ollama","url":"http://127.0.0.1:11434/v1/chat/completions","apiKey":"local"}
 		]`
 		require.NoError(t, os.WriteFile(filepath.Join(wbDir, "models.json"), []byte(oldModels), 0o644))
@@ -114,15 +119,41 @@ func TestClientLinkInstallScriptsSyntaxAndEndToEndSelfHeal(t *testing.T) {
 		require.NoError(t, err)
 		var models []map[string]any
 		require.NoError(t, json.Unmarshal(raw, &models))
-		byID := map[string]map[string]any{}
+
+		// Verify owned-domain entry was replaced & cleaned, and third-party entries (including same-ID) survived intact.
+		var ownedGpt, thirdPartyGpt, ollamaEntry map[string]any
+		ownedGptCount := 0
 		for _, m := range models {
-			byID[m["id"].(string)] = m
+			id, _ := m["id"].(string)
+			u, _ := m["url"].(string)
+			if id == "gpt-6.2-sol" && strings.HasPrefix(u, srv.URL) {
+				ownedGpt = m
+				ownedGptCount++
+			}
+			if id == "gpt-6.2-sol" && strings.Contains(u, "other-relay.example") {
+				thirdPartyGpt = m
+			}
+			if id == "my-ollama" {
+				ollamaEntry = m
+			}
 		}
-		require.Contains(t, byID, "gpt-6.2-sol")
-		assert.Equal(t, srv.URL+"/v1", byID["gpt-6.2-sol"]["url"])
-		assert.Equal(t, "openai-responses", byID["gpt-6.2-sol"]["api"])
-		assert.Nil(t, byID["gpt-6.2-sol"]["useCustomProtocol"], "dirty flag must be stripped")
-		assert.Contains(t, byID, "my-ollama", "third-party provider must stay intact")
+		require.NotNil(t, ownedGpt)
+		assert.Equal(t, 1, ownedGptCount, "stale owned-domain entry must be replaced without duplicates")
+		assert.Equal(t, srv.URL+"/v1", ownedGpt["url"])
+		assert.Equal(t, "openai-responses", ownedGpt["api"])
+		assert.Nil(t, ownedGpt["useCustomProtocol"], "dirty flag must be stripped")
+		require.NotNil(t, thirdPartyGpt, "third-party provider with same model ID must stay untouched")
+		assert.Equal(t, "user-custom-key", thirdPartyGpt["apiKey"])
+		require.NotNil(t, ollamaEntry, "local ollama provider must stay intact")
+
+		// Re-running installer must be 100% idempotent (same total count, zero duplicate owned entries).
+		runScript(t, "workbuddy", home)
+		raw2, err := os.ReadFile(filepath.Join(wbDir, "models.json"))
+		require.NoError(t, err)
+		var models2 []map[string]any
+		require.NoError(t, json.Unmarshal(raw2, &models2))
+		assert.Len(t, models2, len(models), "re-running installer must be idempotent")
+
 		backups, _ := filepath.Glob(filepath.Join(wbDir, "models.json.backup-*"))
 		assert.NotEmpty(t, backups, "backup must be created")
 	})

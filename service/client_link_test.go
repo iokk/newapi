@@ -71,9 +71,13 @@ func TestClientLinkLoggedInUserFlow(t *testing.T) {
 	require.Len(t, entries, 2)
 	token, err := model.GetUserTokenByName(user.Id, "WorkBuddy")
 	require.NoError(t, err)
-	assert.Equal(t, "sk-"+token.Key, entries[0]["apiKey"])
-	assert.Equal(t, "https://api.example.com/v1/chat/completions", entries[0]["url"])
-	assert.Equal(t, "https://custom/v1", entries[1]["url"], "template url must be kept")
+	byID := map[string]map[string]any{}
+	for _, e := range entries {
+		byID[e["id"].(string)] = e
+	}
+	assert.Equal(t, "sk-"+token.Key, byID["m1"]["apiKey"])
+	assert.Equal(t, "https://api.example.com/v1/chat/completions", byID["m1"]["url"])
+	assert.Equal(t, "https://custom/v1", byID["m2"]["url"], "template url must be kept")
 	assert.False(t, token.ModelLimitsEnabled, "registered users are not model-limited")
 
 	dsh, err := exchangeAndRedeem(t, code, testDevice("a"), "dsh", "dsh.json")
@@ -165,8 +169,8 @@ func TestClientLinkCodingConfigs(t *testing.T) {
 	}
 	require.NoError(t, common.Unmarshal(claudeBody, &claude))
 	assert.Equal(t, "https://api.example.com", claude.BaseURL)
-	assert.Equal(t, []string{"claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"}, claude.Models)
-	assert.Equal(t, "claude-sonnet-5-5", claude.DefaultModel)
+	assert.Equal(t, []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, claude.Models)
+	assert.Equal(t, "claude-opus-5-5", claude.DefaultModel)
 	assert.Equal(t, "claude-opus-5-5", claude.OpusModel)
 	assert.Equal(t, "claude-sonnet-5-5", claude.SonnetModel)
 	assert.Equal(t, "claude-haiku-5-5", claude.HaikuModel)
@@ -468,7 +472,7 @@ providers:
 	for _, e := range wbEntries {
 		gotIDs = append(gotIDs, e["id"].(string))
 	}
-	assert.Equal(t, []string{"gpt-6.2-sol", "gpt-auto-disabled", "claude-opus-5-5"}, gotIDs)
+	assert.Equal(t, []string{"claude-opus-5-5", "gpt-6.2-sol", "gpt-auto-disabled"}, gotIDs)
 
 	// 2. Codex: only gpt-* that are active or auto-disabled.
 	codexBody, err := ClientConfigBody(user.Id, "codex", 0)
@@ -583,12 +587,12 @@ func TestClientLinkAutoAppendsChatModelsAndExcludesMedia(t *testing.T) {
 		gotIDs = append(gotIDs, e["id"].(string))
 	}
 	assert.Equal(t, []string{
-		"gpt-6.2-sol",
 		"claude-opus-5-5",
 		"claude-haiku-5-5",
-		"gemini-3.8-flash",
-		"gemini-4-argon",
 		"gpt-6.3-pro",
+		"gpt-6.2-sol",
+		"gemini-4-argon",
+		"gemini-3.8-flash",
 	}, gotIDs)
 
 	// 2. Claude Code auto-appends claude-haiku-5-5, Codex auto-appends gpt-6.3-pro (not gpt-image-*).
@@ -608,7 +612,7 @@ func TestClientLinkAutoAppendsChatModelsAndExcludesMedia(t *testing.T) {
 		Models []string `json:"models"`
 	}
 	require.NoError(t, common.Unmarshal(codexBody, &codexCfg))
-	assert.Equal(t, []string{"gpt-6.2-sol", "gpt-6.3-pro"}, codexCfg.Models)
+	assert.Equal(t, []string{"gpt-6.3-pro", "gpt-6.2-sol"}, codexCfg.Models)
 
 	// 3. DSH auto-appends Gemini & GPT to bozzii and Claude to bozzii-claude, excluding media.
 	dshBody, err := ClientConfigBody(user.Id, "dsh", 0)
@@ -675,8 +679,12 @@ func TestClientLinkAPIBaseAndDualHostDedup(t *testing.T) {
 	require.NoError(t, err)
 	var wbEntries []map[string]any
 	require.NoError(t, common.Unmarshal(wbBody, &wbEntries))
-	assert.Equal(t, "https://api.example.com/v1/chat/completions", wbEntries[0]["url"])
-	assert.Equal(t, "https://custom/v1", wbEntries[1]["url"])
+	wbByID := map[string]map[string]any{}
+	for _, e := range wbEntries {
+		wbByID[e["id"].(string)] = e
+	}
+	assert.Equal(t, "https://api.example.com/v1/chat/completions", wbByID["m1"]["url"])
+	assert.Equal(t, "https://custom/v1", wbByID["m2"]["url"])
 
 	// 3. Guides & install scripts keep web base for /c/, /k/, dedup both hosts, and use bozzii Codex provider.
 	wbGuide, err := ClientLinkGuide("workbuddy", ClientLinkBase(), "u-abc")

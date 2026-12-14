@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { BookOpen, ExternalLink, KeyRound, Plug } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -86,13 +86,17 @@ function readInitialRequestedTab(): UnifiedClientTab | null {
 
 export function ClientConfig() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const { status } = useStatus()
   const [tokenId, setTokenId] = useState(0)
   const [showKeySelector, setShowKeySelector] = useState(false)
   const options = useQuery({
     queryKey: ['client-link', 'options'],
     queryFn: getClientLinkOptions,
+  })
+  const cachedKeysQuery = useQuery<ApiKey[]>({
+    queryKey: ['client-link', 'api-keys'],
+    queryFn: () => [],
+    enabled: false,
   })
   const ready = useMemo(
     () => ({
@@ -173,15 +177,11 @@ export function ClientConfig() {
     }
   }
 
-  const cachedKeys = queryClient.getQueryData<ApiKey[]>([
-    'client-link',
-    'api-keys',
-  ])
   const selectedKeyName = useMemo(() => {
     if (tokenId <= 0) return null
-    const found = cachedKeys?.find((k) => k.id === tokenId)
+    const found = cachedKeysQuery.data?.find((k) => k.id === tokenId)
     return found ? `${found.name} · ${found.key}` : `#${tokenId}`
-  }, [cachedKeys, tokenId])
+  }, [cachedKeysQuery.data, tokenId])
 
   const activeIsAuto = isAutoTarget(activeTab)
 
