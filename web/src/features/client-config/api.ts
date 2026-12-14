@@ -101,14 +101,22 @@ export async function getClientConfigKey(
     responseType: 'blob',
   })
   const parsed: unknown = JSON.parse(await (res.data as Blob).text())
-  if ((parsed as { success?: boolean }).success === false) {
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    !Array.isArray(parsed) &&
+    (parsed as { success?: boolean }).success === false
+  ) {
     throw createServerError(parsed)
   }
-  const apiKey = (parsed as { api_key?: unknown }).api_key
-  if (typeof apiKey !== 'string' || apiKey === '') {
-    throw new Error('Client config has no API key')
+  if (Array.isArray(parsed)) {
+    const firstKey = (parsed[0] as { apiKey?: unknown } | undefined)?.apiKey
+    if (typeof firstKey === 'string' && firstKey !== '') return firstKey
+  } else if (parsed && typeof parsed === 'object') {
+    const apiKey = (parsed as { api_key?: unknown }).api_key
+    if (typeof apiKey === 'string' && apiKey !== '') return apiKey
   }
-  return apiKey
+  throw new Error('Client config has no API key')
 }
 
 // The file is JSON and so is a business failure, so the body decides which one it is.

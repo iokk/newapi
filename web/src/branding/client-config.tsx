@@ -8,7 +8,7 @@ License, or (at your option) any later version.
 */
 import { useMutation } from '@tanstack/react-query'
 import { ChevronDown, Code2, KeyRound, Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -20,41 +20,15 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import type { ClientTarget } from '@/features/client-config/api'
+import {
+  getClientConfigKey,
+  type ClientTarget,
+} from '@/features/client-config/api'
 import { useStatus } from '@/hooks/use-status'
-import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
-import { createServerError } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 import { resolveBrandApiBaseUrl } from './api-base'
-
-async function fetchClientSnippetApiKey(
-  target: ClientTarget,
-  tokenId: number
-): Promise<string> {
-  const res = await api.get('/api/client_link/download', {
-    params: { target, token_id: tokenId },
-    responseType: 'blob',
-  })
-  const parsed: unknown = JSON.parse(await (res.data as Blob).text())
-  if (
-    parsed &&
-    typeof parsed === 'object' &&
-    !Array.isArray(parsed) &&
-    (parsed as { success?: boolean }).success === false
-  ) {
-    throw createServerError(parsed)
-  }
-  if (Array.isArray(parsed)) {
-    const firstKey = (parsed[0] as { apiKey?: unknown } | undefined)?.apiKey
-    if (typeof firstKey === 'string' && firstKey !== '') return firstKey
-  } else if (parsed && typeof parsed === 'object') {
-    const apiKey = (parsed as { api_key?: unknown }).api_key
-    if (typeof apiKey === 'string' && apiKey !== '') return apiKey
-  }
-  throw new Error('Client config has no API key')
-}
 
 function buildManualSnippet(
   target: ClientTarget,
@@ -141,6 +115,10 @@ export function BrandManualConfigCard(props: {
   const [expanded, setExpanded] = useState(false)
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
 
+  useEffect(() => {
+    setLoadedKey(null)
+  }, [props.target, props.tokenId])
+
   const apiBase = resolveBrandApiBaseUrl(status)
   const snippet = buildManualSnippet(
     props.target,
@@ -149,7 +127,7 @@ export function BrandManualConfigCard(props: {
   )
 
   const keyMutation = useMutation({
-    mutationFn: () => fetchClientSnippetApiKey(props.target, props.tokenId),
+    mutationFn: () => getClientConfigKey(props.target, props.tokenId),
     onSuccess: (key) => setLoadedKey(key),
     onError: (error) => handleServerError(error),
   })

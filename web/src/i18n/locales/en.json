@@ -8252,6 +8252,9 @@
     "Copy refresh prompt": "Copy refresh prompt",
     "Refresh prompt copied": "Refresh prompt copied",
     "Developer & manual setup (optional)": "Developer & manual setup (optional)",
-    "Terminal command · Download file · Manual config · Protocol info": "Terminal command · Download file · Manual config · Protocol info"
+    "Terminal command · Download file · Manual config · Protocol info": "Terminal command · Download file · Manual config · Protocol info",
+    "Only updates models belonging to this site (sorted by vendor) — your chat history and other custom providers stay untouched. If new models do not appear immediately, restart {{product}}.": "Only updates models belonging to this site (sorted by vendor) — your chat history and other custom providers stay untouched. If new models do not appear immediately, restart {{product}}.",
+    "Copy this command and run it in Terminal on your computer. It backs up and merges only entries belonging to this site.": "Copy this command and run it in Terminal on your computer. It backs up and merges only entries belonging to this site.",
+    "Verify Base URL matches this client ({{url}}) and check available models.": "Verify Base URL matches this client ({{url}}) and check available models."
   }
 }

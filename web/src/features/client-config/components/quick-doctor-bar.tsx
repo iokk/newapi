@@ -16,7 +16,7 @@ import {
   Stethoscope,
   XCircle,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { LogErrorDiagnosticCard } from '@/branding/log-error-helper'
@@ -61,6 +61,10 @@ export function QuickDoctorBar({
   const [activeChip, setActiveChip] = useState<QuickFixChipId | null>(null)
   const [report, setReport] = useState<DoctorReport | null>(null)
 
+  useEffect(() => {
+    setReport(null)
+  }, [tokenId, endpointUrl])
+
   const chips: {
     id: QuickFixChipId
     label: string
@@ -98,7 +102,8 @@ export function QuickDoctorBar({
         'Incorrect Base URL (e.g., extra /v1 for Anthropic) or an unavailable/retired model ID.'
       ),
       fix: t(
-        'Verify Base URL: https://api.bozzii.com/v1 for OpenAI SDKs, https://api.bozzii.com (no /v1) for Anthropic / Claude Code.'
+        'Verify Base URL matches this client ({{url}}) and check available models.',
+        { url: endpointUrl }
       ),
       copyValue: endpointUrl,
       copyLabel: isAnthropicEndpoint

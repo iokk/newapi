@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, Copy, KeyRound, Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { CopyButton } from '@/components/copy-button'
 import { Badge } from '@/components/ui/badge'
@@ -86,10 +87,7 @@ export function BrandClientConfigExtra({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const { copyToClipboard } = useCopyToClipboard({
-    notify: true,
-    successMessage: t('Copied client configuration summary'),
-  })
+  const { copyToClipboard } = useCopyToClipboard({ notify: false })
   const [internalClient, setInternalClient] =
     useState<ExtraClientTarget>('cursor')
   const [generatedKey, setGeneratedKey] = useState('')
@@ -147,7 +145,9 @@ export function BrandClientConfigExtra({
     mutationFn: () => getClientConfigKey('workbuddy', tokenId),
     onSuccess: async (key) => {
       setGeneratedKey(key)
-      void copyToClipboard(key)
+      void copyToClipboard(key).then((ok) => {
+        if (ok) toast.success(t('Copied'))
+      })
       if (!onTokenIdChange) return
       try {
         const refreshed = await queryClient.fetchQuery({
@@ -175,7 +175,9 @@ export function BrandClientConfigExtra({
       `API Key: ${displayKey}`,
       `Models: ${recommendedModels.join(', ')}`,
     ].join('\n')
-    void copyToClipboard(summary)
+    void copyToClipboard(summary).then((ok) => {
+      if (ok) toast.success(t('Copied client configuration summary'))
+    })
   }
 
   const clientTabs: { id: ExtraClientTarget; label: string }[] = [

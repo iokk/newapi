@@ -2,16 +2,18 @@ package service
 
 import (
 	"net"
+	"net/url"
 	"strings"
 )
 
 // The install scripts merge the downloaded config into the user's local client
 // config deterministically without relying on an AI model to improvise merge
 // scripts: the user (or an AI client) runs one command.
-// Every target follows the same safety & self-healing rules:
+// Every target follows the same strict safety rules:
 // 1. Always trap/finally delete temp files containing keys; never print any key.
 // 2. Always write a timestamped backup before editing any existing config file.
-// 3. Auto-heal conflicting same-ID broken entries & legacy *.rootDomain entries.
+// 3. Strict domain-only replacement: only update/replace entries matching our site's host/rootDomain;
+//    never overwrite or delete any user's third-party/custom provider entries even if model IDs overlap.
 // 4. Run a 2-second live preflight Doctor against the API gateway right after write.
 
 func clientLinkRootDomain(host string) string {
@@ -26,7 +28,16 @@ func clientLinkRootDomain(host string) string {
 	if len(parts) < 2 {
 		return ""
 	}
-	return parts[len(parts)-2] + "." + parts[len(parts)-1]
+	suffix := parts[len(parts)-2] + "." + parts[len(parts)-1]
+	// Avoid over-matching multi-part public suffixes (e.g. .com.cn, .co.uk, .workers.dev).
+	switch suffix {
+	case "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn", "co.uk", "org.uk", "com.hk", "com.tw", "co.jp", "com.au", "workers.dev", "pages.dev", "github.io":
+		if len(parts) < 3 {
+			return ""
+		}
+		return parts[len(parts)-3] + "." + suffix
+	}
+	return suffix
 }
 
 // CUSTOM(brand): WorkBuddy macOS/Linux self-healing installer + 2s live doctor
@@ -81,7 +92,6 @@ function run(argv) {
     if (!h) return false
     return hosts.has(h) || (rootDomain && (h === rootDomain || h.endsWith('.' + rootDomain)))
   }
-  const freshIds = new Set(fresh.map(m => m.id))
   const report = []
   for (const dir of targets) {
     const p = dir + '/models.json'
@@ -92,22 +102,17 @@ function run(argv) {
     }
     if (old != null && oldArr !== null) {
       const b = backup(p)
-      const nonSite = oldArr.filter(m => !m || !isOwnedHost(m.url))
-      let healed = 0
-      const keep = nonSite.filter(m => {
-        if (m && freshIds.has(m.id)) { healed++; return false }
-        return true
-      })
+      // Strict domain-only replacement: only remove entries whose url belongs to this site; preserve all other custom/third-party entries untouched even if model IDs overlap.
+      const keep = oldArr.filter(m => !m || !isOwnedHost(m.url))
+      const replaced = oldArr.length - keep.length
       const out = fresh.concat(keep)
       const tmp = p + '.tmp'
       write(tmp, JSON.stringify(out))
       const check = JSON.parse(read(tmp))
       if (check.length !== out.length) { report.push('❌ ' + dir + ': 校验失败，未改动'); continue }
       fs.removeItemAtPathError(tmp, null)
-      fs.removeItemAtPathError(p, null)
       write(p, JSON.stringify(out))
-      const healNote = healed > 0 ? '，自动修复覆盖 ' + healed + ' 条同名冲突项（已备份：' + b + '）' : '（已备份：' + b + '）'
-      report.push('✅ ' + dir + ': 写入 ' + fresh.length + ' 个模型，保留 ' + keep.length + ' 个其他供应商模型' + healNote)
+      report.push('✅ ' + dir + ': 仅更新本站 ' + fresh.length + ' 个模型（替换旧项 ' + replaced + ' 条），完整保留 ' + keep.length + ' 个其他自定义模型（已备份：' + b + '）')
     } else {
       fs.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(dir, true, $(), null)
       write(p, JSON.stringify(fresh))
@@ -133,7 +138,6 @@ const isOwnedHost = u => {
     return hosts.has(h) || (rootDomain && (h === rootDomain || h.endsWith('.' + rootDomain)))
   } catch { return false }
 }
-const freshIds = new Set(fresh.map(m => m.id))
 for (const dir of targets) {
   fs.mkdirSync(dir, { recursive: true })
   const p = path.join(dir, 'models.json')
@@ -143,16 +147,18 @@ for (const dir of targets) {
     fs.copyFileSync(p, backupPath)
     try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); oldArr = Array.isArray(j) ? j : (Array.isArray(j.models) ? j.models : null) } catch { oldArr = null }
   }
-  let keep = [], healed = 0
+  let keep = [], replaced = 0
   if (oldArr) {
-    keep = oldArr.filter(m => !m || !isOwnedHost(m.url)).filter(m => { if (m && freshIds.has(m.id)) { healed++; return false } return true })
+    // Strict domain-only replacement: preserve all non-owned custom/third-party entries even if model IDs overlap.
+    keep = oldArr.filter(m => !m || !isOwnedHost(m.url))
+    replaced = oldArr.length - keep.length
   }
   const out = fresh.concat(keep)
   const tmp = p + '.tmp'
   fs.writeFileSync(tmp, JSON.stringify(out), 'utf8')
   fs.renameSync(tmp, p)
-  const note = backupPath ? (healed > 0 ? '，自动修复覆盖 ' + healed + ' 条同名冲突项（已备份：' + backupPath + '）' : '（已备份：' + backupPath + '）') : ''
-  console.log('✅ ' + dir + ': 写入 ' + fresh.length + ' 个模型，保留 ' + keep.length + ' 个其他供应商模型' + note)
+  const note = backupPath ? '（替换本站旧项 ' + replaced + ' 条，已备份：' + backupPath + '）' : ''
+  console.log('✅ ' + dir + ': 仅更新本站 ' + fresh.length + ' 个模型，完整保留 ' + keep.length + ' 个其他自定义模型' + note)
 }
 NODEEOF
 else
@@ -236,7 +242,6 @@ try {
   foreach ($m in $fresh) { if ($m.PSObject.Properties['useCustomProtocol']) { $m.PSObject.Properties.Remove('useCustomProtocol') } }
   $hosts_ = @('{{HOST}}', '{{API_HOST}}') | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() }
   $rootDomain = '{{ROOT_DOMAIN}}'.ToLowerInvariant()
-  $ids = @{}; foreach ($m in $fresh) { $ids[$m.id] = $true }
   foreach ($dir in $dirs) {
     $p = Join-Path $dir 'models.json'
     $oldArr = $null
@@ -250,16 +255,16 @@ try {
       } catch { $oldArr = $null }
     }
     if ($oldArr -ne $null) {
-      $nonSite = @($oldArr | Where-Object { $u = $_.url; if (-not $u) { $true } else { try { $uh = [Uri]::new([string]$u).Host.ToLowerInvariant(); -not (($hosts_ -contains $uh) -or ($rootDomain -and (($uh -eq $rootDomain) -or $uh.EndsWith('.' + $rootDomain)))) } catch { $true } } })
-      $healed = @($nonSite | Where-Object { $_.id -and $ids.ContainsKey($_.id) }).Count
-      $keep = @($nonSite | Where-Object { -not ($_.id -and $ids.ContainsKey($_.id)) })
+      # Strict domain-only replacement: preserve all non-owned custom/third-party entries even if model IDs overlap.
+      $keep = @($oldArr | Where-Object { $u = $_.url; if (-not $u) { $true } else { try { $uri = [Uri]::new([string]$u); $uh = if ($uri.IsDefaultPort) { $uri.Host.ToLowerInvariant() } else { ($uri.Host + ':' + $uri.Port).ToLowerInvariant() }; -not (($hosts_ -contains $uh) -or ($rootDomain -and (($uh -eq $rootDomain) -or $uh.EndsWith('.' + $rootDomain)))) } catch { $true } } })
+      $replaced = $oldArr.Count - $keep.Count
       $out = @($fresh) + @($keep)
-      $json = ConvertTo-Json @($out) -Depth 20 -Compress
+      $json = ConvertTo-Json -InputObject @(,$out) -Depth 20 -Compress
       [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding $false))
-      echo "OK $dir: 写入 $($fresh.Count) 个模型，自动修复 $healed 条同名冲突项，保留 $($keep.Count) 个其他供应商模型（已备份：$backupPath）"
+      echo "OK $dir: 仅更新本站 $($fresh.Count) 个模型（替换旧项 $replaced 条），完整保留 $($keep.Count) 个其他自定义模型（已备份：$backupPath）"
     } else {
       New-Item -ItemType Directory -Force -Path $dir | Out-Null
-      $json = ConvertTo-Json @($fresh) -Depth 20 -Compress
+      $json = ConvertTo-Json -InputObject @(,$fresh) -Depth 20 -Compress
       [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding $false))
       echo "OK $dir: 写入 $($fresh.Count) 个模型"
     }
@@ -845,10 +850,21 @@ try {
 }
 `
 
+func clientLinkHostWithPort(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return clientLinkHost(raw)
+	}
+	h := strings.ToLower(u.Host)
+	h = strings.TrimSuffix(h, ":80")
+	h = strings.TrimSuffix(h, ":443")
+	return h
+}
+
 func renderClientLinkInstallTemplate(tmpl, base, code string) string {
-	host := clientLinkHost(base)
+	host := clientLinkHostWithPort(base)
 	apiBase := ClientLinkAPIBase()
-	apiHost := clientLinkHost(apiBase)
+	apiHost := clientLinkHostWithPort(apiBase)
 	rootDomain := clientLinkRootDomain(apiHost)
 	if rootDomain == "" {
 		rootDomain = clientLinkRootDomain(host)
