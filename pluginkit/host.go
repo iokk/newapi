@@ -36,8 +36,15 @@ const MaxPluginKeyLength = 30
 // namespaces, and the route prefixes its built-in plugins own. A root-module
 // test derives the set from new-api's routers and checks this list.
 var newAPIReservedKeys = []string{
-	"401", "403", "404", "500", "503", "about", "ali", "api", "assets", "channels", "chat", "chat2link",
-	"console", "dashboard", "errors", "forbidden", "forgot-password", "keys", "login", "mj", "models",
+	"401", "403", "404", "500", "503", "about", "ali", "api", "assets",
+	"c", // CUSTOM(brand): Bozzii client-config shortlink prefix
+	"channels", "chat", "chat2link",
+	"client-config", // CUSTOM(brand): Bozzii one-step client setup page
+	"console",
+	"contact", // CUSTOM(brand): Bozzii Contact Support & FAQ/Announcements hub
+	"dashboard", "errors", "forbidden", "forgot-password",
+	"i", "k", // CUSTOM(brand): Bozzii install/key shortlink prefixes
+	"keys", "login", "mj", "models",
 	"oauth", "otp", "pg", "playground", "pricing", "privacy-policy", "profile", "rankings",
 	"redemption-codes", "register", "request-processing", "reset", "security", "setup", "sign-in",
 	"sign-up", "subscriptions", "suno", "system-info", "system-settings", "task-plugins", "usage-logs",
