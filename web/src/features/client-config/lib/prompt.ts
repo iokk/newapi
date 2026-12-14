@@ -54,3 +54,20 @@ export function buildClientPrompt(
     }
   )
 }
+
+export function buildClientRefreshPrompt(
+  t: TFunction,
+  target: ClientTarget,
+  guideUrl: string,
+  siteName: string
+): string {
+  return t(
+    'Please open {{url}} and refresh the {{name}} model list in {{product}} on my computer to the latest version while keeping my other providers intact.',
+    {
+      url: guideUrl,
+      name: siteName,
+      product: CLIENT_PRODUCTS[target],
+      interpolation: { escapeValue: false },
+    }
+  )
+}

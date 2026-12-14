@@ -8236,6 +8236,22 @@
     "Create User": "Create User",
     "Update User": "Update User",
     "Command Palette": "Command Palette",
-    "Toggle Sidebar": "Toggle Sidebar"
+    "Toggle Sidebar": "Toggle Sidebar",
+    "Please open {{url}} and refresh the {{name}} model list in {{product}} on my computer to the latest version while keeping my other providers intact.": "Please open {{url}} and refresh the {{name}} model list in {{product}} on my computer to the latest version while keeping my other providers intact.",
+    "One-step AI setup for {{product}}": "One-step AI setup for {{product}}",
+    "No coding · Just paste & send": "No coding · Just paste & send",
+    "Click the button to copy this message": "Click the button to copy this message",
+    "Paste & send it in {{product}} chat": "Paste & send it in {{product}} chat",
+    "Wait a few seconds — ready to chat": "Wait a few seconds — ready to chat",
+    "Copied — paste in {{product}}": "Copied — paste in {{product}}",
+    "Waiting for {{product}}… Send the message above, then say \"Hello\" to verify automatically.": "Waiting for {{product}}… Send the message above, then say \"Hello\" to verify automatically.",
+    "Account & network ready ({{count}} models · {{ms}}ms). Paste the prompt into {{product}} and send a message.": "Account & network ready ({{count}} models · {{ms}}ms). Paste the prompt into {{product}} and send a message.",
+    "After sending the prompt, say \"Hello\" in {{product}} or click Check connection to confirm.": "After sending the prompt, say \"Hello\" in {{product}} or click Check connection to confirm.",
+    "New models added? How to refresh your model list": "New models added? How to refresh your model list",
+    "No reinstall needed — your chat history and other providers stay untouched. Copy and send the refresh prompt to {{product}}; if the new models do not appear immediately, restart {{product}}.": "No reinstall needed — your chat history and other providers stay untouched. Copy and send the refresh prompt to {{product}}; if the new models do not appear immediately, restart {{product}}.",
+    "Copy refresh prompt": "Copy refresh prompt",
+    "Refresh prompt copied": "Refresh prompt copied",
+    "Developer & manual setup (optional)": "Developer & manual setup (optional)",
+    "Terminal command · Download file · Manual config · Protocol info": "Terminal command · Download file · Manual config · Protocol info"
   }
 }
